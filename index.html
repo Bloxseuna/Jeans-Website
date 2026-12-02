@@ -1,32 +1,100 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jean Strategic Insights SI (Pty) Ltd</title>
+  <title>Jean Strategic Insights PTY LIMITED</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ASMR Floating Cubes Background -->
+  <!-- ASMR Floating Cubes Canvas -->
   <canvas id="cube-canvas"></canvas>
 
-  <!-- 5-Second Smooth Zoom-In Container -->
-  <main class="site-wrapper">
-    <div class="center-card">
-      <!-- Swap this SVG with <img src="logo.png" alt="Logo" /> whenever you have your logo image -->
-      <div class="logo-box" aria-label="Jean Strategic Insights Logo">
-        <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="32" height="32" rx="8" fill="#2563EB"/>
-          <path d="M10 21L16 10L22 21H18.5L16 16L13.5 21H10Z" fill="white"/>
-        </svg>
-      </div>
+  <!-- Top-Right Sun / Moon Theme Toggle -->
+  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark or light mode">
+    <svg id="sun-icon" class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2"></path>
+      <path d="M12 20v2"></path>
+      <path d="m4.93 4.93 1.41 1.41"></path>
+      <path d="m17.66 17.66 1.41 1.41"></path>
+      <path d="M2 12h2"></path>
+      <path d="M20 12h2"></path>
+      <path d="m6.34 17.66-1.41 1.41"></path>
+      <path d="m19.07 4.93-1.41 1.41"></path>
+    </svg>
+    <svg id="moon-icon" class="theme-icon hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+    </svg>
+  </button>
 
-      <span class="company-name">Jean Strategic Insights PTY LIMITED</span>
-      <h1>WORK IN PROGRESS</h1>
-    </div>
+  <!-- 5-Second Smooth Zoom-In Wrapper -->
+  <main id="site-wrapper" class="site-wrapper">
+    <!-- Entry Screen -->
+    <section id="entry-view" class="entry-view active">
+      <div class="center-card">
+        <!-- Swap this SVG with <img src="logo.png" alt="Logo" /> for your image file -->
+        <div class="logo-box" aria-label="Jean Strategic Insights Logo">
+          <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="32" height="32" rx="8" fill="#2563EB" />
+            <path d="M10 21L16 10L22 21H18.5L16 16L13.5 21H10Z" fill="#FFFFFF" />
+          </svg>
+        </div>
+
+        <span class="company-name">JEAN STRATEGIC INSIGHTS PTY LIMITED</span>
+        <button id="continue-btn" class="continue-btn" type="button">Continue</button>
+      </div>
+    </section>
+
+    <!-- Academic & Tutoring Page -->
+    <section id="academic-view" class="academic-view hidden">
+      <div class="academic-container">
+        <header class="academic-header">
+          <div class="academic-brand">
+            <div class="logo-box logo-box-sm" aria-label="Jean Strategic Insights Logo">
+              <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="32" height="32" rx="8" fill="#2563EB" />
+                <path d="M10 21L16 10L22 21H18.5L16 16L13.5 21H10Z" fill="#FFFFFF" />
+              </svg>
+            </div>
+            <div>
+              <span class="academic-kicker">JEAN STRATEGIC INSIGHTS PTY LIMITED</span>
+              <h2>Academic Tutoring</h2>
+            </div>
+          </div>
+
+          <button id="back-btn" class="secondary-btn" type="button">Back</button>
+        </header>
+
+        <div class="academic-hero-card">
+          <span class="pill">Academic Division</span>
+          <h1>Structured Tutoring &amp; Study Support</h1>
+          <p>
+            Focused academic tutoring designed to strengthen core concepts, improve exam readiness, and support steady progress across subjects.
+          </p>
+        </div>
+
+        <div class="tutoring-grid">
+          <article class="tutoring-card">
+            <h3>Mathematics &amp; Quantitative</h3>
+            <p>Clear step-by-step guidance in algebra, trigonometry, calculus, and applied problem-solving.</p>
+          </article>
+
+          <article class="tutoring-card">
+            <h3>Physical &amp; Natural Sciences</h3>
+            <p>Concept reinforcement, formula application, and structured preparation for tests and practicals.</p>
+          </article>
+
+          <article class="tutoring-card">
+            <h3>Writing, Commerce &amp; Study Skills</h3>
+            <p>Organized study routines, analytical reading, essay structure, and exam time management.</p>
+          </article>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script src="app.js"></script>

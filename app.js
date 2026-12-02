@@ -1,4 +1,52 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement;
+  const themeToggle = document.getElementById('theme-toggle');
+  const sunIcon = document.getElementById('sun-icon');
+  const moonIcon = document.getElementById('moon-icon');
+  const continueBtn = document.getElementById('continue-btn');
+  const backBtn = document.getElementById('back-btn');
+  const entryView = document.getElementById('entry-view');
+  const academicView = document.getElementById('academic-view');
+
+  const syncThemeIcons = (theme) => {
+    const isLight = theme === 'light';
+    if (sunIcon) sunIcon.classList.toggle('hidden', isLight);
+    if (moonIcon) moonIcon.classList.toggle('hidden', !isLight);
+  };
+
+  const applyTheme = (theme) => {
+    root.setAttribute('data-theme', theme);
+    syncThemeIcons(theme);
+  };
+
+  applyTheme(root.getAttribute('data-theme') || 'dark');
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const current = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(current);
+    });
+  }
+
+  const showAcademicPage = () => {
+    entryView.classList.add('hidden');
+    academicView.classList.remove('hidden');
+    document.body.classList.remove('locked');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const showEntryPage = () => {
+    academicView.classList.add('hidden');
+    entryView.classList.remove('hidden');
+    document.body.classList.add('locked');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  document.body.classList.add('locked');
+  if (continueBtn) continueBtn.addEventListener('click', showAcademicPage);
+  if (backBtn) backBtn.addEventListener('click', showEntryPage);
+
+  // ASMR Floating Cubes Canvas
   const canvas = document.getElementById('cube-canvas');
   if (!canvas) return;
 
@@ -11,7 +59,6 @@ document.addEventListener('DOMContentLoaded', () => {
     height = canvas.height = window.innerHeight;
   });
 
-  // 3D Cube vertices and edges for smooth ASMR wireframe + soft glass cubes
   const vertices = [
     [-1, -1, -1],
     [1, -1, -1],
@@ -44,18 +91,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     reset(initial = false) {
-      this.size = Math.random() * 26 + 14;
+      this.size = Math.random() * 28 + 16;
       this.x = Math.random() * width;
       this.y = initial ? Math.random() * height : height + this.size * 2;
-      this.speedY = -(Math.random() * 0.35 + 0.15);
-      this.driftX = (Math.random() - 0.5) * 0.25;
+      this.speedY = -(Math.random() * 0.35 + 0.14);
+      this.driftX = (Math.random() - 0.5) * 0.24;
       this.angleX = Math.random() * Math.PI * 2;
       this.angleY = Math.random() * Math.PI * 2;
       this.angleZ = Math.random() * Math.PI * 2;
       this.rotSpeedX = (Math.random() - 0.5) * 0.008;
       this.rotSpeedY = (Math.random() - 0.5) * 0.008;
       this.rotSpeedZ = (Math.random() - 0.5) * 0.006;
-      this.alpha = Math.random() * 0.25 + 0.08;
     }
 
     update() {
@@ -73,27 +119,24 @@ document.addEventListener('DOMContentLoaded', () => {
     project(v) {
       let [x, y, z] = v;
 
-      // Rotate X
-      let cosX = Math.cos(this.angleX);
-      let sinX = Math.sin(this.angleX);
-      let y1 = y * cosX - z * sinX;
-      let z1 = y * sinX + z * cosX;
+      const cosX = Math.cos(this.angleX);
+      const sinX = Math.sin(this.angleX);
+      const y1 = y * cosX - z * sinX;
+      const z1 = y * sinX + z * cosX;
       y = y1;
       z = z1;
 
-      // Rotate Y
-      let cosY = Math.cos(this.angleY);
-      let sinY = Math.sin(this.angleY);
-      let x2 = x * cosY + z * sinY;
-      let z2 = -x * sinY + z * cosY;
+      const cosY = Math.cos(this.angleY);
+      const sinY = Math.sin(this.angleY);
+      const x2 = x * cosY + z * sinY;
+      const z2 = -x * sinY + z * cosY;
       x = x2;
       z = z2;
 
-      // Rotate Z
-      let cosZ = Math.cos(this.angleZ);
-      let sinZ = Math.sin(this.angleZ);
-      let x3 = x * cosZ - y * sinZ;
-      let y3 = x * sinZ + y * cosZ;
+      const cosZ = Math.cos(this.angleZ);
+      const sinZ = Math.sin(this.angleZ);
+      const x3 = x * cosZ - y * sinZ;
+      const y3 = x * sinZ + y * cosZ;
       x = x3;
       y = y3;
 
@@ -105,11 +148,10 @@ document.addEventListener('DOMContentLoaded', () => {
       ];
     }
 
-    draw() {
-      const projected = vertices.map(v => this.project(v));
+    draw(styles) {
+      const projected = vertices.map((v) => this.project(v));
 
-      // Subtle translucent faces
-      ctx.fillStyle = `rgba(59, 130, 246, ${this.alpha * 0.28})`;
+      ctx.fillStyle = styles.face;
       for (const face of faces) {
         ctx.beginPath();
         ctx.moveTo(projected[face[0]][0], projected[face[0]][1]);
@@ -120,8 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fill();
       }
 
-      // Clean glowing edges
-      ctx.strokeStyle = `rgba(147, 197, 253, ${this.alpha})`;
+      ctx.strokeStyle = styles.edge;
       ctx.lineWidth = 1;
       for (const [start, end] of edges) {
         ctx.beginPath();
@@ -136,9 +177,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function animate() {
     ctx.clearRect(0, 0, width, height);
+    const computed = getComputedStyle(root);
+    const palette = {
+      face: computed.getPropertyValue('--cube-face').trim(),
+      edge: computed.getPropertyValue('--cube-edge').trim()
+    };
+
     for (const cube of cubes) {
       cube.update();
-      cube.draw();
+      cube.draw(palette);
     }
     requestAnimationFrame(animate);
   }
