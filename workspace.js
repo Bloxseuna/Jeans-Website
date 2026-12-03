@@ -35,14 +35,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const issuedRoleLabel = document.getElementById('issued-role-label');
   const issuedPhoneLabel = document.getElementById('issued-phone-label');
-  const qrOutput = document.getElementById('qrcode-output');
-  const downloadQrBtn = document.getElementById('download-qr-btn');
-  const smsQrLink = document.getElementById('sms-qr-link');
+  const qrOutput = document.getElementById('passcode-output');
+  const downloadQrBtn = document.getElementById('download-passcode-btn');
+  const smsQrLink = document.getElementById('sms-passcode-link');
   const proceedScanBtn = document.getElementById('proceed-scan-btn');
 
   const startCameraBtn = document.getElementById('start-camera-btn');
   const stopCameraBtn = document.getElementById('stop-camera-btn');
-  const qrFileInput = document.getElementById('qr-file-input');
+  const qrFileInput = document.getElementById('passcode-image-input');
   const showMyQrBtn = document.getElementById('show-my-qr-btn');
   const regenerateQrBtn = document.getElementById('regenerate-qr-btn');
 
@@ -57,12 +57,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const workspaceFeed = document.getElementById('workspace-feed');
   const filterChips = document.querySelectorAll('.filter-chip');
 
-  const adminQrModal = document.getElementById('admin-qr-modal');
+  const adminQrModal = document.getElementById('admin-passcode-modal');
   const closeAdminQrBtn = document.getElementById('close-admin-qr-btn');
   const adminStartCamBtn = document.getElementById('admin-start-cam-btn');
-  const adminQrFileInput = document.getElementById('admin-qr-file-input');
-  const adminQrStatus = document.getElementById('admin-qr-status');
-  const loginQrStatus = document.getElementById('login-qr-status');
+  const adminQrFileInput = document.getElementById('admin-passcode-image-input');
+  const adminQrStatus = document.getElementById('admin-passcode-status');
+  const loginQrStatus = document.getElementById('login-passcode-status');
+  const welcomeModal = document.getElementById('welcome-modal');
+  const welcomeModalName = document.getElementById('welcome-modal-name');
+  const welcomeModalRole = document.getElementById('welcome-modal-role');
+  const closeWelcomeModalBtn = document.getElementById('close-welcome-modal-btn');
+  const welcomeContinueBtn = document.getElementById('welcome-continue-btn');
 
   let currentProfile = null;
   let qrVerifiedForSession = false;
@@ -70,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let activeFilter = 'ALL';
   let loginScanner = null;
   let adminScanner = null;
+  let ocrWorkerPromise = null;
 
   const showBanner = (msg, isError = false) => {
     if (!banner) return;
@@ -89,9 +95,27 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const generateQrToken = () => {
-    const bytes = new Uint8Array(18);
-    crypto.getRandomValues(bytes);
-    return 'JSI-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const digits = [];
+    while (digits.length < 12) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes.forEach((byte) => {
+        if (byte < 250 && digits.length < 12) digits.push(String(byte % 10));
+      });
+    }
+    return digits.join('');
+  };
+
+  const formatPasscode = (passcode) => String(passcode).match(/.{1,4}/g)?.join(' ') || '';
+
+  const getDisplayRole = (profile) => {
+    if (profile.role === 'Management') {
+      const email = String(profile.email).toLowerCase();
+      if (email === 'bloxseuna@gmail.com') return 'Technical Chairperson';
+      if (email === 'jean.dommisse@gmail.com') return 'Founder';
+      return 'Management';
+    }
+    return profile.role === 'Member' ? 'Student' : profile.role;
   };
 
   const hashQrToken = async (token) => {
@@ -113,12 +137,12 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         await loginScanner.stop();
       } catch (error) {
-        console.warn('Unable to stop the workspace QR scanner.', error);
+        console.warn('Unable to stop the workspace passcode scanner.', error);
       }
       try {
         loginScanner.clear();
       } catch (error) {
-        console.warn('Unable to clear the workspace QR scanner.', error);
+        console.warn('Unable to clear the workspace passcode scanner.', error);
       }
       loginScanner = null;
       if (stopCameraBtn) stopCameraBtn.classList.add('hidden');
@@ -127,12 +151,12 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         await adminScanner.stop();
       } catch (error) {
-        console.warn('Unable to stop the management QR scanner.', error);
+        console.warn('Unable to stop the management passcode scanner.', error);
       }
       try {
         adminScanner.clear();
       } catch (error) {
-        console.warn('Unable to clear the management QR scanner.', error);
+        console.warn('Unable to clear the management passcode scanner.', error);
       }
       adminScanner = null;
     }
@@ -159,14 +183,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  if (!window.QRCode || !window.jsQR) {
-    showBanner('QR tools failed to load. Check your internet connection and reload.', true);
-    disableAuthForms();
-    return;
-  }
-
   if (!window.isSecureContext || !window.crypto?.subtle) {
-    showBanner('Secure QR setup requires HTTPS (or localhost) and browser cryptography support.', true);
+    showBanner('Secure passcode verification requires HTTPS (or localhost) and browser cryptography support.', true);
     disableAuthForms();
     return;
   }
@@ -190,26 +208,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Render QR Code for currentProfile
+  // Render the numeric passcode for currentProfile
   const renderUserQrPass = (profile) => {
     if (!qrOutput || !profile?.qr_token) return;
     qrOutput.innerHTML = '';
-    new QRCode(qrOutput, {
-      text: profile.qr_token,
-      width: 260,
-      height: 260,
-      colorDark: '#0f172a',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
-    });
+    const passcode = document.createElement('span');
+    passcode.className = 'numeric-passcode';
+    passcode.textContent = formatPasscode(profile.qr_token);
+    qrOutput.appendChild(passcode);
 
-    if (issuedRoleLabel) issuedRoleLabel.textContent = profile.role;
+    if (issuedRoleLabel) issuedRoleLabel.textContent = getDisplayRole(profile);
     if (issuedPhoneLabel) issuedPhoneLabel.textContent = profile.phone || '';
 
     if (smsQrLink && profile.phone) {
       const cleanPhone = profile.phone.replace(/[^+\d]/g, '');
       const text = encodeURIComponent(
-        `Jean Strategic Insights Workspace Pass (${profile.role}): ${profile.qr_token} — Open ${window.location.href}`
+        `Jean Strategic Insights Workspace passcode (${getDisplayRole(profile)}): ${formatPasscode(profile.qr_token)}`
       );
       smsQrLink.href = `sms:${cleanPhone}?body=${text}`;
     }
@@ -219,20 +233,35 @@ document.addEventListener('DOMContentLoaded', () => {
     smsQrLink.addEventListener('click', (event) => {
       if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
         event.preventDefault();
-        showBanner('SMS drafts require a phone with a messaging app. Download the QR image to transfer your pass; this website cannot send SMS directly.', true);
+        showBanner('SMS drafts require a phone with a messaging app. Download the passcode image to transfer your pass; this website cannot send SMS directly.', true);
       }
     });
   }
 
   if (downloadQrBtn) {
     downloadQrBtn.addEventListener('click', () => {
-      const canvas = qrOutput.querySelector('canvas');
-      const img = qrOutput.querySelector('img');
-      const dataUrl = canvas ? canvas.toDataURL('image/png') : img ? img.src : null;
-      if (!dataUrl) return;
+      if (!currentProfile?.qr_token) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 360;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        showBanner('Could not create a passcode image in this browser.', true);
+        return;
+      }
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = '#0f172a';
+      context.textAlign = 'center';
+      context.font = '600 34px Arial, sans-serif';
+      context.fillText('JEAN STRATEGIC INSIGHTS WORKSPACE PASSCODE', canvas.width / 2, 88);
+      context.font = '700 82px Arial, sans-serif';
+      context.fillText(formatPasscode(currentProfile.qr_token), canvas.width / 2, 218);
+      context.font = '500 24px Arial, sans-serif';
+      context.fillText('Center this number line in the camera frame', canvas.width / 2, 300);
       const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = `JSI-Workspace-QR-${currentProfile ? currentProfile.full_name : 'Pass'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.download = `JSI-Workspace-Passcode-${currentProfile.full_name}.png`;
       a.click();
     });
   }
@@ -249,8 +278,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const savedQrToken = localStorage.getItem(qrTokenStorageKey(profile.id));
     if (savedQrToken && (await hashQrToken(savedQrToken)) === profile.qr_token_hash) {
-      currentProfile.qr_token = savedQrToken;
-      renderUserQrPass(currentProfile);
+      if (/^\d{12}$/.test(savedQrToken)) {
+        currentProfile.qr_token = savedQrToken;
+        renderUserQrPass(currentProfile);
+      } else {
+        const replacementCode = generateQrToken();
+        const replacementHash = await hashQrToken(replacementCode);
+        const { error } = await sb.rpc('rotate_workspace_qr_token', {
+          requested_qr_token_hash: replacementHash
+        });
+        if (error) {
+          showBanner(`Could not replace the old QR pass with a numeric passcode: ${error.message}`, true);
+          return;
+        }
+        currentProfile.qr_token_hash = replacementHash;
+        currentProfile.qr_token = replacementCode;
+        localStorage.setItem(qrTokenStorageKey(profile.id), replacementCode);
+        renderUserQrPass(currentProfile);
+        qrIssuedStep.classList.remove('hidden');
+        showBanner('Your old QR pass has been replaced by a 12-digit passcode. Keep it private.');
+        return;
+      }
     }
 
     if (qrVerifiedForSession) {
@@ -328,7 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // One-Time Phone Number Submission -> Issues Custom QR Code
+  // One-time phone number submission -> issues a numeric passcode
   if (phoneForm) {
     phoneForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -341,7 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         qrTokenHash = await hashQrToken(qrToken);
       } catch (error) {
-        showBanner(`Could not create a secure QR pass: ${error.message}`, true);
+        showBanner(`Could not create a secure passcode: ${error.message}`, true);
         return;
       }
 
@@ -362,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderUserQrPass(currentProfile);
       hideAllSteps();
       qrIssuedStep.classList.remove('hidden');
-      showBanner('Your custom Workspace QR Code has been generated and bound to your phone number.');
+      showBanner('Your 12-digit Workspace passcode has been generated and bound to your phone number.');
     });
   }
 
@@ -377,7 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showMyQrBtn.addEventListener('click', async () => {
       await stopAnyScanners();
       if (!currentProfile?.qr_token) {
-        showBanner('This device does not have your QR pass. Scan your saved pass or replace it with a new one.', true);
+        showBanner('This device does not have your numeric passcode. Replace the lost passcode to continue.', true);
         return;
       }
       renderUserQrPass(currentProfile);
@@ -386,25 +434,41 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Validate Scanned QR Payload
-  const verifyQrPayload = async (decodedText, isAdminCheck = false) => {
+  const verifyPasscode = async (decodedText, isAdminCheck = false) => {
     if (!currentProfile?.qr_token_hash) return false;
-    let token = String(decodedText).trim();
-    try {
-      const parsed = JSON.parse(token);
-      if (parsed.app !== 'JSI_WORKSPACE' || parsed.uid !== currentProfile.id) return false;
-      token = parsed.token;
-    } catch {
-      // New QR passes contain only the token; older passes contain a JSON payload.
-    }
-    if (typeof token !== 'string' || !/^JSI-[0-9a-f]{36}$/.test(token)) return false;
+    const token = String(decodedText).replace(/\D/g, '');
+    if (!/^\d{12}$/.test(token)) return false;
     if ((await hashQrToken(token)) !== currentProfile.qr_token_hash) return false;
     return !isAdminCheck || currentProfile.role === 'Management';
   };
 
-  const startCameraQrScanner = async (containerId, onDecoded, onStatus) => {
+  const getPasscodeOcrWorker = async (onStatus) => {
+    if (!window.Tesseract) throw new Error('The OCR number reader did not load.');
+    if (!ocrWorkerPromise) {
+      onStatus('starting', 'Loading the number reader; first use may take a little while…');
+      ocrWorkerPromise = (async () => {
+        const worker = await window.Tesseract.createWorker('eng', 1);
+        try {
+          await worker.setParameters({
+            tessedit_char_whitelist: '0123456789',
+            tessedit_pageseg_mode: '7',
+          });
+          return worker;
+        } catch (error) {
+          await worker.terminate();
+          throw error;
+        }
+      })().catch((error) => {
+        ocrWorkerPromise = null;
+        throw error;
+      });
+    }
+    return ocrWorkerPromise;
+  };
+
+  const startCameraPasscodeScanner = async (containerId, onDecoded, onStatus) => {
     const container = document.getElementById(containerId);
-    if (!container) throw new Error('QR camera preview is unavailable.');
+    if (!container) throw new Error('Passcode camera preview is unavailable.');
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Camera access requires a supported browser on HTTPS.');
     }
@@ -422,60 +486,79 @@ document.addEventListener('DOMContentLoaded', () => {
     video.autoplay = true;
     video.playsInline = true;
     video.muted = true;
-    video.className = 'qr-camera-preview';
+    video.className = 'passcode-camera-preview';
     video.srcObject = stream;
 
     try {
       const guide = document.createElement('div');
-      guide.className = 'qr-scan-guide';
-      guide.textContent = 'Center the QR code inside the frame';
+      guide.className = 'passcode-scan-guide';
+      guide.textContent = 'Center the number line inside the frame';
       guide.setAttribute('aria-hidden', 'true');
       const frameGuide = document.createElement('div');
-      frameGuide.className = 'qr-scan-frame';
+      frameGuide.className = 'passcode-scan-frame';
       frameGuide.setAttribute('aria-hidden', 'true');
       container.classList.add('is-scanning');
       container.replaceChildren(video, frameGuide, guide);
       await video.play();
+      const worker = await getPasscodeOcrWorker(onStatus);
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (!context) throw new Error('Could not initialize the QR camera scanner.');
-      onStatus('searching', 'Camera ready. Center the QR code in the frame; scanning every second.');
+      if (!context) throw new Error('Could not initialize the camera image reader.');
+      onStatus('searching', 'Camera and number reader ready. Center the 12 digits in the frame.');
 
       let stopped = false;
-      let callbackPending = false;
-      let lastPayload = null;
+      let scanPending = false;
+      let lastPasscode = null;
       const scanFrame = async () => {
-        if (stopped || callbackPending || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-        const result = window.jsQR(frame.data, frame.width, frame.height, {
-          inversionAttempts: 'attemptBoth',
-        });
-        if (!result) {
-          lastPayload = null;
-          onStatus('searching', 'Camera ready. No QR code seen yet; center it in the frame.');
-          return;
-        }
-        if (result.data === lastPayload) return;
-        lastPayload = result.data;
-        callbackPending = true;
-        onStatus('detected', 'QR code seen. Checking whether it matches this account…');
+        if (stopped || scanPending || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+        scanPending = true;
         try {
-          await onDecoded(result.data);
+          const cropWidth = Math.round(video.videoWidth * 0.84);
+          const cropHeight = Math.round(video.videoHeight * 0.34);
+          const cropLeft = Math.round((video.videoWidth - cropWidth) / 2);
+          const cropTop = Math.round((video.videoHeight - cropHeight) / 2);
+          canvas.width = cropWidth * 2;
+          canvas.height = cropHeight * 2;
+          context.drawImage(
+            video,
+            cropLeft,
+            cropTop,
+            cropWidth,
+            cropHeight,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+          const { data } = await worker.recognize(canvas);
+          if (stopped) return;
+          const digits = String(data.text || '').replace(/\D/g, '');
+          if (digits.length !== 12) {
+            lastPasscode = null;
+            onStatus(
+              'searching',
+              digits.length
+                ? `Camera sees ${digits.length} digits. Hold the full 12-digit passcode steady in the frame.`
+                : 'Camera ready. No passcode seen yet; center the number line in the frame.'
+            );
+            return;
+          }
+          if (digits === lastPasscode) return;
+          lastPasscode = digits;
+          onStatus('detected', '12 digits read. Checking whether this passcode matches the account…');
+          await onDecoded(digits);
         } finally {
-          callbackPending = false;
+          scanPending = false;
         }
       };
 
       const intervalId = window.setInterval(() => {
         scanFrame().catch((error) => {
-          onStatus('error', `Camera scan failed: ${error.message}`);
+          onStatus('error', `Number reading failed: ${error.message}`);
         });
       }, 1000);
       scanFrame().catch((error) => {
-        onStatus('error', `Camera scan failed: ${error.message}`);
+        onStatus('error', `Number reading failed: ${error.message}`);
       });
 
       return {
@@ -500,46 +583,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  const scanQrImage = async (file) => {
+  const scanPasscodeImage = async (file, onStatus) => {
+    const worker = await getPasscodeOcrWorker(onStatus);
     const bitmap = await createImageBitmap(file);
     try {
-      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (!context) throw new Error('Could not prepare the uploaded image.');
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-      const result = window.jsQR(frame.data, frame.width, frame.height, {
-        inversionAttempts: 'attemptBoth',
-      });
-      if (!result) throw new Error('No readable QR code was found in the image.');
-      return result.data;
+      const { data } = await worker.recognize(bitmap);
+      const digits = String(data.text || '').replace(/\D/g, '');
+      if (digits.length !== 12) {
+        throw new Error(`The image reader found ${digits.length} digits; it needs all 12.`);
+      }
+      return digits;
     } finally {
       bitmap.close();
     }
   };
 
-  // Login QR Camera & File Scanning
+  // Login numeric passcode camera and image scanning
   if (startCameraBtn) {
     startCameraBtn.addEventListener('click', async () => {
       hideBanner();
       await stopAnyScanners();
       setQrStatus(loginQrStatus, 'starting', 'Starting the camera…');
       try {
-        loginScanner = await startCameraQrScanner(
-          'qr-reader',
-          async (decodedText) => {
-            if (await verifyQrPayload(decodedText, false)) {
-              setQrStatus(loginQrStatus, 'verified', 'QR matched your account. Opening the workspace…');
+        loginScanner = await startCameraPasscodeScanner(
+          'passcode-reader',
+          async (passcode) => {
+            if (await verifyPasscode(passcode, false)) {
+              setQrStatus(loginQrStatus, 'verified', 'Passcode matched. Opening your workspace…');
               await stopAnyScanners();
               qrVerifiedForSession = true;
-              showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
+              showBanner(`Passcode verified. Welcome, ${currentProfile.full_name}.`);
               openDashboard();
+              showWelcomeModal();
             } else {
-              setQrStatus(loginQrStatus, 'mismatch', 'QR seen, but it does not match this signed-in account.');
-              showBanner('Scanned QR code does not match this account.', true);
+              setQrStatus(loginQrStatus, 'mismatch', '12 digits read, but this passcode does not match the signed-in account.');
+              showBanner('Passcode does not match this account.', true);
             }
           },
           (state, message) => setQrStatus(loginQrStatus, state, message)
@@ -547,7 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stopCameraBtn.classList.remove('hidden');
       } catch (error) {
         setQrStatus(loginQrStatus, 'error', `Camera unavailable: ${error.message}`);
-        showBanner(`Camera unavailable or permission denied. You can scan an image instead. ${error.message}`, true);
+        showBanner(`Camera or number reader unavailable. You can read an image instead. ${error.message}`, true);
       }
     });
   }
@@ -565,21 +643,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!file) return;
       hideBanner();
       await stopAnyScanners();
-      setQrStatus(loginQrStatus, 'starting', 'Reading the selected QR image…');
+      setQrStatus(loginQrStatus, 'starting', 'Reading the selected passcode image…');
       try {
-        const decodedText = await scanQrImage(file);
-        if (await verifyQrPayload(decodedText, false)) {
-          setQrStatus(loginQrStatus, 'verified', 'QR matched your account. Opening the workspace…');
+        const passcode = await scanPasscodeImage(file, (state, message) => setQrStatus(loginQrStatus, state, message));
+        if (await verifyPasscode(passcode, false)) {
+          setQrStatus(loginQrStatus, 'verified', 'Passcode matched. Opening your workspace…');
           qrVerifiedForSession = true;
-          showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
+          showBanner(`Passcode verified. Welcome, ${currentProfile.full_name}.`);
           openDashboard();
+          showWelcomeModal();
         } else {
-          setQrStatus(loginQrStatus, 'mismatch', 'QR code read, but it does not match this signed-in account.');
-          showBanner('Uploaded QR image does not match this account.', true);
+          setQrStatus(loginQrStatus, 'mismatch', '12 digits read, but this passcode does not match the signed-in account.');
+          showBanner('Passcode does not match this account.', true);
         }
       } catch (error) {
-        setQrStatus(loginQrStatus, 'error', `Could not read QR image: ${error.message}`);
-        showBanner(`Could not read a valid QR code from that image. ${error.message}`, true);
+        setQrStatus(loginQrStatus, 'error', `Could not read passcode image: ${error.message}`);
+        showBanner(`Could not read the passcode from that image. ${error.message}`, true);
       } finally {
         qrFileInput.value = '';
       }
@@ -652,10 +731,26 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
+  const showWelcomeModal = () => {
+    if (!welcomeModal || !currentProfile) return;
+    if (welcomeModalName) welcomeModalName.textContent = `Welcome, ${currentProfile.full_name}!`;
+    if (welcomeModalRole) welcomeModalRole.textContent = `Your role: ${getDisplayRole(currentProfile)}`;
+    welcomeModal.classList.remove('hidden');
+    welcomeContinueBtn?.focus();
+  };
+
+  const closeWelcomeModal = () => {
+    if (welcomeModal) welcomeModal.classList.add('hidden');
+  };
+
+  [closeWelcomeModalBtn, welcomeContinueBtn].forEach((button) => {
+    if (button) button.addEventListener('click', closeWelcomeModal);
+  });
+
   const openDashboard = () => {
     hideAllSteps();
     dashboardStep.classList.remove('hidden');
-    if (dashRolePill) dashRolePill.textContent = `Role: ${currentProfile.role}`;
+    if (dashRolePill) dashRolePill.textContent = `Role: ${getDisplayRole(currentProfile)}`;
     if (dashWelcome) dashWelcome.textContent = `Welcome, ${currentProfile.full_name}`;
     if (dashMeta) dashMeta.textContent = `${currentProfile.email} • Phone: ${currentProfile.phone}`;
 
@@ -670,7 +765,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (dashViewQrBtn) {
     dashViewQrBtn.addEventListener('click', () => {
       if (!currentProfile?.qr_token) {
-        showBanner('This device does not have your QR pass. Replace it to generate a new pass.', true);
+        showBanner('This device does not have your passcode. Replace it to generate a new one.', true);
         hideAllSteps();
         qrGateStep.classList.remove('hidden');
         return;
@@ -684,7 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (regenerateQrBtn) {
     regenerateQrBtn.addEventListener('click', async () => {
       if (!currentProfile?.phone) {
-        showBanner('Register your phone number before creating a QR pass.', true);
+        showBanner('Register your phone number before creating a passcode.', true);
         return;
       }
 
@@ -694,7 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
         qrToken = generateQrToken();
         qrTokenHash = await hashQrToken(qrToken);
       } catch (error) {
-        showBanner(`Could not create a secure QR pass: ${error.message}`, true);
+        showBanner(`Could not create a secure passcode: ${error.message}`, true);
         return;
       }
 
@@ -712,7 +807,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderUserQrPass(currentProfile);
       hideAllSteps();
       qrIssuedStep.classList.remove('hidden');
-      showBanner('A replacement pass was created. Your previous QR pass no longer works.');
+      showBanner('A replacement passcode was created. Your previous passcode no longer works.');
     });
   }
 
@@ -725,10 +820,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Management Admin Portal QR Gate
+  // Management Admin Portal passcode gate
   if (openAdminGateBtn) {
     openAdminGateBtn.addEventListener('click', () => {
-      setQrStatus(adminQrStatus, 'idle', 'Camera is off. Start the camera or upload a QR image.');
+      setQrStatus(adminQrStatus, 'idle', 'Camera is off. Start the camera or upload a passcode image.');
       if (adminQrModal) adminQrModal.classList.remove('hidden');
     });
   }
@@ -745,7 +840,7 @@ document.addEventListener('DOMContentLoaded', () => {
     adminQrModal.classList.add('hidden');
     adminQrUnlocked = true;
     adminStudio.classList.remove('hidden');
-    showBanner('Management QR verified. Admin Portal unlocked.');
+    showBanner('Management passcode verified. Admin Portal unlocked.');
     loadWorkspacePosts();
   };
 
@@ -754,21 +849,21 @@ document.addEventListener('DOMContentLoaded', () => {
       await stopAnyScanners();
       setQrStatus(adminQrStatus, 'starting', 'Starting the camera…');
       try {
-        adminScanner = await startCameraQrScanner(
-          'admin-qr-reader',
-          async (decodedText) => {
-            if (await verifyQrPayload(decodedText, true)) {
-              setQrStatus(adminQrStatus, 'verified', 'Management QR matched. Opening the Admin Portal…');
+        adminScanner = await startCameraPasscodeScanner(
+          'admin-passcode-reader',
+          async (passcode) => {
+            if (await verifyPasscode(passcode, true)) {
+              setQrStatus(adminQrStatus, 'verified', 'Management passcode matched. Opening the Admin Portal…');
               await unlockAdminPortal();
             } else {
-              setQrStatus(adminQrStatus, 'mismatch', 'QR seen, but it does not match this signed-in Management account.');
+              setQrStatus(adminQrStatus, 'mismatch', '12 digits read, but this passcode does not match this signed-in Management account.');
             }
           },
           (state, message) => setQrStatus(adminQrStatus, state, message)
         );
       } catch (error) {
         setQrStatus(adminQrStatus, 'error', `Camera unavailable: ${error.message}`);
-        showBanner(`Camera unavailable. Upload your Management QR image instead. ${error.message}`, true);
+        showBanner(`Camera or number reader unavailable. Upload a passcode image instead. ${error.message}`, true);
       }
     });
   }
@@ -778,18 +873,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const file = e.target.files?.[0];
       if (!file) return;
       await stopAnyScanners();
-      setQrStatus(adminQrStatus, 'starting', 'Reading the selected QR image…');
+      setQrStatus(adminQrStatus, 'starting', 'Reading the selected passcode image…');
       try {
-        const decodedText = await scanQrImage(file);
-        if (await verifyQrPayload(decodedText, true)) {
-          setQrStatus(adminQrStatus, 'verified', 'Management QR matched. Opening the Admin Portal…');
+        const passcode = await scanPasscodeImage(file, (state, message) => setQrStatus(adminQrStatus, state, message));
+        if (await verifyPasscode(passcode, true)) {
+          setQrStatus(adminQrStatus, 'verified', 'Management passcode matched. Opening the Admin Portal…');
           await unlockAdminPortal();
         } else {
-          setQrStatus(adminQrStatus, 'mismatch', 'QR code read, but it does not match this signed-in Management account.');
+          setQrStatus(adminQrStatus, 'mismatch', '12 digits read, but this passcode does not match this signed-in Management account.');
         }
       } catch (error) {
-        setQrStatus(adminQrStatus, 'error', `Could not read QR image: ${error.message}`);
-        showBanner(`Could not verify QR code from image. ${error.message}`, true);
+        setQrStatus(adminQrStatus, 'error', `Could not read passcode image: ${error.message}`);
+        showBanner(`Could not verify the passcode from that image. ${error.message}`, true);
       } finally {
         adminQrFileInput.value = '';
       }
@@ -809,7 +904,7 @@ document.addEventListener('DOMContentLoaded', () => {
     adminPostForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!adminQrUnlocked || currentProfile?.role !== 'Management') {
-        showBanner('QR verification required to publish.', true);
+        showBanner('Passcode verification required to publish.', true);
         return;
       }
 
@@ -857,7 +952,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Restore Active Session on Reload (still requires QR scan to enter dashboard)
+  // Restore active session on reload; passcode verification is still required.
   (async () => {
     const { data, error } = await sb.auth.getSession();
     if (error) {

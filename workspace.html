@@ -16,10 +16,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Supabase JS v2 + QR generator and decoder -->
+  <!-- Supabase JS v2 + numeric passcode OCR -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 </head>
 <body>
   <canvas id="cube-canvas"></canvas>
@@ -82,7 +81,7 @@
 
         <form id="login-form" class="ws-form">
           <h3>Workspace Sign In</h3>
-          <p class="ws-sub">Sign in with your email and password, then scan your Workspace QR pass as an additional access check. It does not verify email ownership.</p>
+          <p class="ws-sub">Sign in with your email and password, then scan your 12-digit Workspace passcode as an additional access check. It does not verify email ownership.</p>
           <div class="form-group">
             <label for="login-email">Email Address</label>
             <input id="login-email" type="email" required placeholder="you@example.com" />
@@ -91,12 +90,12 @@
             <label for="login-password">Password</label>
             <input id="login-password" type="password" required minlength="6" placeholder="Enter your password" />
           </div>
-          <button type="submit" class="primary-nav-btn btn-full">Continue to QR Verification</button>
+          <button type="submit" class="primary-nav-btn btn-full">Continue to Passcode Check</button>
         </form>
 
         <form id="signup-form" class="ws-form hidden">
           <h3>Create Workspace Account</h3>
-          <p class="ws-sub">Register your account. Next, you will link a one-time phone number to receive your custom QR Pass.</p>
+          <p class="ws-sub">Register your account. Next, you will link a one-time phone number and create your numeric passcode.</p>
           <div class="form-group">
             <label for="signup-name">Full Name</label>
             <input id="signup-name" type="text" required placeholder="Enter your name" />
@@ -113,12 +112,12 @@
         </form>
       </section>
 
-      <!-- STEP 2: One-Time Phone Number & Custom QR Pass Issuance -->
+      <!-- STEP 2: One-Time Phone Number & Numeric Passcode Issuance -->
       <section id="phone-step" class="ws-panel hidden reveal-up">
         <span class="pill">One-Time Setup</span>
-        <h3>Link Your Phone &amp; Receive Your Workspace QR Code</h3>
+        <h3>Link Your Phone &amp; Create a Numeric Passcode</h3>
         <p class="ws-sub">
-          Enter your phone number once to bind it to your account and create your personal Workspace QR pass. Keep the pass private.
+          Enter your phone number once to bind it to your account and create a private 12-digit Workspace passcode.
         </p>
 
         <form id="phone-form" class="ws-form">
@@ -126,50 +125,50 @@
             <label for="user-phone">Phone Number (with country code)</label>
             <input id="user-phone" type="tel" required placeholder="+27 82 000 0000" />
           </div>
-          <button type="submit" class="primary-nav-btn btn-full">Create My Workspace QR Pass</button>
+          <button type="submit" class="primary-nav-btn btn-full">Create My Numeric Passcode</button>
         </form>
       </section>
 
-      <!-- STEP 2B: Issued QR Pass Display (Save / Send to Phone / Proceed to Scan) -->
+      <!-- STEP 2B: Issued Numeric Passcode Display -->
       <section id="qr-issued-step" class="ws-panel hidden reveal-up">
-        <span class="pill">Custom Workspace Pass Ready</span>
-        <h3>Save or Send Your QR Code to Your Phone</h3>
+        <span class="pill">Numeric Workspace Pass Ready</span>
+        <h3>Show or Send Your Passcode</h3>
         <p class="ws-sub">
           Assigned Role: <strong id="issued-role-label">Member</strong> &bull; Linked Phone: <strong id="issued-phone-label"></strong>
         </p>
 
-        <div class="qr-card-showcase">
-          <div id="qrcode-output" class="qrcode-frame"></div>
-          <div class="qr-actions-col">
-            <button id="download-qr-btn" class="primary-nav-btn" type="button">Download QR Image</button>
-            <a id="sms-qr-link" href="#" class="secondary-btn">Open SMS Draft</a>
-            <button id="proceed-scan-btn" class="secondary-btn" type="button">Proceed to QR Login Scanner</button>
+        <div class="passcode-card-showcase">
+          <div id="passcode-output" class="numeric-passcode-frame" aria-label="Your 12-digit workspace passcode"></div>
+          <div class="passcode-actions-col">
+            <button id="download-passcode-btn" class="primary-nav-btn" type="button">Download Passcode Image</button>
+            <a id="sms-passcode-link" href="#" class="secondary-btn">Open SMS Draft</a>
+            <button id="proceed-scan-btn" class="secondary-btn" type="button">Proceed to Passcode Scanner</button>
           </div>
         </div>
-        <p class="ws-sub">SMS opens a draft only on a device with a messaging app. The website cannot send an SMS automatically.</p>
+        <p class="ws-sub">Display this code on another device for camera scanning. SMS opens a draft only; the website cannot send an SMS automatically.</p>
       </section>
 
-      <!-- STEP 3: QR Code Login Gate (Scan from Phone Camera or Upload QR Image) -->
+      <!-- STEP 3: Numeric Passcode Camera Gate -->
       <section id="qr-gate-step" class="ws-panel hidden reveal-up">
-        <span class="pill">Workspace QR Check</span>
-        <h3>Scan Your Custom Workspace QR Code</h3>
+        <span class="pill">Workspace Passcode Check</span>
+        <h3>Scan Your Numeric Workspace Passcode</h3>
         <p class="ws-sub">
-          Hold your saved QR code up to your camera or upload the QR image. Camera scanning requires a secure HTTPS connection and your permission.
+          Show the passcode on another screen and center its digits in the camera frame, or upload an image. The number reader uses OCR and needs internet access on first use.
         </p>
 
-        <div class="qr-scanner-controls">
+        <div class="passcode-scanner-controls">
           <button id="start-camera-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
           <button id="stop-camera-btn" class="secondary-btn hidden" type="button">Stop Camera</button>
           <label class="secondary-btn file-upload-label">
-            Scan QR Image File
-            <input id="qr-file-input" type="file" accept="image/*" class="hidden" />
+            Read Passcode Image
+            <input id="passcode-image-input" type="file" accept="image/*" class="hidden" />
           </label>
-          <button id="show-my-qr-btn" class="secondary-btn" type="button">View My QR Pass</button>
-          <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost QR Pass</button>
+          <button id="show-my-qr-btn" class="secondary-btn" type="button">View My Passcode</button>
+          <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost Passcode</button>
         </div>
 
-        <p id="login-qr-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Select “Scan With Camera” to begin.</p>
-        <div id="qr-reader" class="qr-reader-box"></div>
+        <p id="login-passcode-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Select “Scan With Camera” to begin.</p>
+        <div id="passcode-reader" class="passcode-reader-box"></div>
       </section>
 
       <!-- STEP 4: Authenticated Workspace Dashboard (Tasks, Info, Notes, Announcements + Admin Portal) -->
@@ -181,16 +180,16 @@
             <p class="ws-sub" id="dash-meta"></p>
           </div>
           <div class="header-actions">
-            <button id="dash-view-qr-btn" class="secondary-btn has-tooltip" type="button" data-tooltip="Displays your custom Workspace QR Code">
-              My QR Pass
+            <button id="dash-view-qr-btn" class="secondary-btn has-tooltip" type="button" data-tooltip="Displays your numeric Workspace passcode">
+              My Passcode
             </button>
             <button
               id="open-admin-gate-btn"
               class="primary-nav-btn hidden has-tooltip"
               type="button"
-              data-tooltip="Requires QR verification to open Management Admin Studio"
+              data-tooltip="Requires passcode verification to open Management Admin Studio"
             >
-              Admin Portal (QR Required)
+              Admin Portal (Passcode Required)
             </button>
           </div>
         </div>
@@ -208,7 +207,7 @@
         <div id="admin-studio" class="ws-panel admin-studio hidden">
           <div class="admin-studio-header">
             <div>
-              <span class="pill">QR Verified &bull; Management Access</span>
+              <span class="pill">Passcode Verified &bull; Management Access</span>
               <h3>Management Admin Portal</h3>
             </div>
             <button id="lock-admin-btn" class="secondary-btn" type="button">Lock Admin Portal</button>
@@ -271,24 +270,38 @@
     </footer>
   </main>
 
-  <!-- Admin QR Re-Verification Modal -->
-  <div id="admin-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-qr-title">
+  <!-- Admin Passcode Re-Verification Modal -->
+  <div id="admin-passcode-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="admin-qr-title">Verify Management QR Code</h3>
+        <h3 id="admin-passcode-title">Verify Management Passcode</h3>
         <button id="close-admin-qr-btn" class="modal-close" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <p>Scan or upload your Management QR Code to reveal the publishing form. Supabase verifies Management permissions when a post is submitted.</p>
-        <div class="qr-scanner-controls">
+        <p>Scan or upload your Management passcode to reveal the publishing form. Supabase verifies Management permissions when a post is submitted.</p>
+        <div class="passcode-scanner-controls">
           <button id="admin-start-cam-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
           <label class="secondary-btn file-upload-label">
-            Upload QR Image
-            <input id="admin-qr-file-input" type="file" accept="image/*" class="hidden" />
+            Read Passcode Image
+            <input id="admin-passcode-image-input" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
-        <p id="admin-qr-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Start the camera or upload a QR image.</p>
-        <div id="admin-qr-reader" class="qr-reader-box"></div>
+        <p id="admin-passcode-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Start the camera or upload a passcode image.</p>
+        <div id="admin-passcode-reader" class="passcode-reader-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="welcome-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="welcome-modal-title">Welcome</h3>
+        <button id="close-welcome-modal-btn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="welcome-modal-name" class="welcome-modal-name"></p>
+        <p id="welcome-modal-role" class="ws-sub"></p>
+        <button id="welcome-continue-btn" class="primary-nav-btn" type="button">Continue to Workspace</button>
       </div>
     </div>
   </div>
