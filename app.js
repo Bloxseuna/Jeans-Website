@@ -7,6 +7,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const backBtn = document.getElementById('back-btn');
   const entryView = document.getElementById('entry-view');
   const academicView = document.getElementById('academic-view');
+  const introStage = document.getElementById('intro-stage');
+  const yearEl = document.getElementById('year');
+
+  if (yearEl) {
+    yearEl.textContent = new Date().getFullYear();
+  }
+
+  // Clean up the 3-second logo spin overlay after completion
+  if (introStage) {
+    setTimeout(() => {
+      introStage.classList.add('hidden');
+    }, 3200);
+  }
 
   const syncThemeIcons = (theme) => {
     const isLight = theme === 'light';
@@ -28,11 +41,34 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Staggered Slide-Up Observer for Academic & Our Team sections
+  const revealElements = document.querySelectorAll('.reveal-up');
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12 }
+  );
+
+  const triggerSlideUps = () => {
+    revealElements.forEach((el, index) => {
+      el.classList.remove('is-visible');
+      el.style.transitionDelay = `${Math.min(index * 70, 420)}ms`;
+      revealObserver.observe(el);
+    });
+  };
+
   const showAcademicPage = () => {
     entryView.classList.add('hidden');
     academicView.classList.remove('hidden');
     document.body.classList.remove('locked');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(triggerSlideUps);
   };
 
   const showEntryPage = () => {
@@ -42,9 +78,47 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  document.body.classList.add('locked');
   if (continueBtn) continueBtn.addEventListener('click', showAcademicPage);
   if (backBtn) backBtn.addEventListener('click', showEntryPage);
+
+  // Flip Cards for Management & Tutors
+  const flipCards = document.querySelectorAll('.flip-card');
+  flipCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      card.classList.toggle('flipped');
+    });
+
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        card.classList.toggle('flipped');
+      }
+    });
+  });
+
+  // Terms and Conditions Modal
+  const termsModal = document.getElementById('terms-modal');
+  const openTermsBtn = document.getElementById('open-terms-btn');
+  const openTermsBottomBtn = document.getElementById('open-terms-bottom-btn');
+  const closeTermsBtn = document.getElementById('close-terms-btn');
+
+  const openTerms = () => {
+    if (termsModal) termsModal.classList.remove('hidden');
+  };
+
+  const closeTerms = () => {
+    if (termsModal) termsModal.classList.add('hidden');
+  };
+
+  if (openTermsBtn) openTermsBtn.addEventListener('click', openTerms);
+  if (openTermsBottomBtn) openTermsBottomBtn.addEventListener('click', openTerms);
+  if (closeTermsBtn) closeTermsBtn.addEventListener('click', closeTerms);
+
+  if (termsModal) {
+    termsModal.addEventListener('click', (e) => {
+      if (e.target === termsModal) closeTerms();
+    });
+  }
 
   // ASMR Floating Cubes Canvas
   const canvas = document.getElementById('cube-canvas');

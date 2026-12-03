@@ -3,18 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jean Strategic Insights PTY LIMITED</title>
+  <title>Jean Strategic Insights</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="locked">
   <!-- ASMR Floating Cubes Canvas -->
   <canvas id="cube-canvas"></canvas>
 
   <!-- Top-Right Sun / Moon Theme Toggle -->
-  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark or light mode">
+  <button
+    id="theme-toggle"
+    class="theme-toggle has-tooltip"
+    type="button"
+    data-tooltip="Switches between dark and light mode"
+    aria-label="Toggle dark or light mode"
+  >
     <svg id="sun-icon" class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="4"></circle>
       <path d="M12 2v2"></path>
@@ -31,12 +37,22 @@
     </svg>
   </button>
 
-  <!-- 5-Second Smooth Zoom-In Wrapper -->
+  <!-- Stage 1: 3-Second Logo Intro Spin Overlay -->
+  <div id="intro-stage" class="intro-stage" aria-hidden="true">
+    <div class="intro-logo-spinner">
+      <!-- Swap this SVG with <img src="logo.png" alt="Logo" /> for your image file -->
+      <svg width="56" height="56" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="32" height="32" rx="8" fill="#2563EB" />
+        <path d="M10 21L16 10L22 21H18.5L16 16L13.5 21H10Z" fill="#FFFFFF" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Stage 2: 3-Second Smooth Zoom-In Wrapper (starts right after 3s spin) -->
   <main id="site-wrapper" class="site-wrapper">
     <!-- Entry Screen -->
-    <section id="entry-view" class="entry-view active">
+    <section id="entry-view" class="entry-view">
       <div class="center-card">
-        <!-- Swap this SVG with <img src="logo.png" alt="Logo" /> for your image file -->
         <div class="logo-box" aria-label="Jean Strategic Insights Logo">
           <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="32" height="32" rx="8" fill="#2563EB" />
@@ -44,15 +60,22 @@
           </svg>
         </div>
 
-        <span class="company-name">JEAN STRATEGIC INSIGHTS PTY LIMITED</span>
-        <button id="continue-btn" class="continue-btn" type="button">Continue</button>
+        <span class="company-name">JEAN STRATEGIC INSIGHTS</span>
+        <button
+          id="continue-btn"
+          class="continue-btn has-tooltip"
+          type="button"
+          data-tooltip="Opens the Academic Tutoring page"
+        >
+          Continue
+        </button>
       </div>
     </section>
 
-    <!-- Academic & Tutoring Page -->
+    <!-- Academic Tutoring Page -->
     <section id="academic-view" class="academic-view hidden">
       <div class="academic-container">
-        <header class="academic-header">
+        <header class="academic-header reveal-up">
           <div class="academic-brand">
             <div class="logo-box logo-box-sm" aria-label="Jean Strategic Insights Logo">
               <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -61,15 +84,31 @@
               </svg>
             </div>
             <div>
-              <span class="academic-kicker">JEAN STRATEGIC INSIGHTS PTY LIMITED</span>
+              <span class="academic-kicker">JEAN STRATEGIC INSIGHTS</span>
               <h2>Academic Tutoring</h2>
             </div>
           </div>
 
-          <button id="back-btn" class="secondary-btn" type="button">Back</button>
+          <div class="header-actions">
+            <a
+              href="#management"
+              class="secondary-btn has-tooltip"
+              data-tooltip="Shows you our team"
+            >
+              Our Team
+            </a>
+            <button
+              id="back-btn"
+              class="secondary-btn has-tooltip"
+              type="button"
+              data-tooltip="Returns to the welcome screen"
+            >
+              Back
+            </button>
+          </div>
         </header>
 
-        <div class="academic-hero-card">
+        <div class="academic-hero-card reveal-up">
           <span class="pill">Academic Division</span>
           <h1>Structured Tutoring &amp; Study Support</h1>
           <p>
@@ -78,24 +117,208 @@
         </div>
 
         <div class="tutoring-grid">
-          <article class="tutoring-card">
+          <article class="tutoring-card reveal-up">
             <h3>Mathematics &amp; Quantitative</h3>
             <p>Clear step-by-step guidance in algebra, trigonometry, calculus, and applied problem-solving.</p>
           </article>
 
-          <article class="tutoring-card">
+          <article class="tutoring-card reveal-up">
             <h3>Physical &amp; Natural Sciences</h3>
             <p>Concept reinforcement, formula application, and structured preparation for tests and practicals.</p>
           </article>
 
-          <article class="tutoring-card">
+          <article class="tutoring-card reveal-up">
             <h3>Writing, Commerce &amp; Study Skills</h3>
             <p>Organized study routines, analytical reading, essay structure, and exam time management.</p>
           </article>
         </div>
+
+        <!-- Management Section -->
+        <section id="management" class="team-section">
+          <div class="section-heading reveal-up">
+            <h2>Management</h2>
+            <div class="heading-bar"></div>
+          </div>
+
+          <div class="team-grid team-grid-two">
+            <!-- Jean: Founder -->
+            <div
+              class="flip-card reveal-up has-tooltip"
+              tabindex="0"
+              role="button"
+              data-tooltip="Click to view Jean's role & contact details"
+              aria-label="Flip card for Jean, Founder"
+            >
+              <div class="flip-card-inner">
+                <div class="flip-card-front">
+                  <div class="portrait-frame">
+                    <span class="portrait-initials">J</span>
+                  </div>
+                  <h3>Jean</h3>
+                  <p class="role-label">Founder</p>
+                  <p class="card-contact-preview">Lead Tutor &amp; Operations</p>
+                  <span class="flip-hint">Click to flip</span>
+                </div>
+                <div class="flip-card-back">
+                  <h3>Jean</h3>
+                  <p class="back-role">Founder &amp; Lead Tutor</p>
+                  <p class="back-bio">
+                    Serves as the lead tutor and manages all operations except for the tech department, which is managed by the Technical Chairperson.
+                  </p>
+                  <div class="contact-box">
+                    <span><strong>Email:</strong> jean@jeanstrategicinsights.com</span>
+                    <span><strong>Phone:</strong> +27 00 000 0000</span>
+                  </div>
+                  <span class="flip-hint">Click to flip back</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ari: Technical Chairperson -->
+            <div
+              class="flip-card reveal-up has-tooltip"
+              tabindex="0"
+              role="button"
+              data-tooltip="Click to view Ari's role & contact details"
+              aria-label="Flip card for Ari, Technical Chairperson"
+            >
+              <div class="flip-card-inner">
+                <div class="flip-card-front">
+                  <div class="portrait-frame">
+                    <span class="portrait-initials">A</span>
+                  </div>
+                  <h3>Ari</h3>
+                  <p class="role-label">Technical Chairperson</p>
+                  <p class="card-contact-preview">Tech Dept, Site Design &amp; IT</p>
+                  <span class="flip-hint">Click to flip</span>
+                </div>
+                <div class="flip-card-back">
+                  <h3>Ari</h3>
+                  <p class="back-role">Technical Chairperson</p>
+                  <p class="back-bio">
+                    Manages the tech department, including site design, coding, systems, and all IT services.
+                  </p>
+                  <div class="contact-box">
+                    <span><strong>Email:</strong> ari@jeanstrategicinsights.com</span>
+                    <span><strong>Phone:</strong> +27 00 000 0001</span>
+                  </div>
+                  <span class="flip-hint">Click to flip back</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tutors Section -->
+        <section id="tutors" class="team-section">
+          <div class="section-heading reveal-up">
+            <h2>Tutors</h2>
+            <div class="heading-bar"></div>
+          </div>
+
+          <div class="team-grid team-grid-single">
+            <!-- Founder card again as Tutor -->
+            <div
+              class="flip-card reveal-up has-tooltip"
+              tabindex="0"
+              role="button"
+              data-tooltip="Click to view Jean's tutoring details"
+              aria-label="Flip card for Jean, Tutor"
+            >
+              <div class="flip-card-inner">
+                <div class="flip-card-front">
+                  <div class="portrait-frame">
+                    <span class="portrait-initials">J</span>
+                  </div>
+                  <h3>Jean</h3>
+                  <p class="role-label">Founder &amp; Tutor</p>
+                  <p class="card-contact-preview">Academic Tutoring</p>
+                  <span class="flip-hint">Click to flip</span>
+                </div>
+                <div class="flip-card-back">
+                  <h3>Jean</h3>
+                  <p class="back-role">Founder &amp; Tutor</p>
+                  <p class="back-bio">
+                    Leads tutoring sessions while overseeing general operations outside the Technical Chairperson's tech department.
+                  </p>
+                  <div class="contact-box">
+                    <span><strong>Email:</strong> jean@jeanstrategicinsights.com</span>
+                    <span><strong>Phone:</strong> +27 00 000 0000</span>
+                  </div>
+                  <span class="flip-hint">Click to flip back</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
+
+      <!-- Footer -->
+      <footer class="site-footer reveal-up">
+        <div class="footer-top">
+          <div class="footer-col">
+            <h4>Jean Strategic Insights</h4>
+            <p>Academic tutoring and structured learning support.</p>
+          </div>
+
+          <div class="footer-col">
+            <h4>Our Team &amp; Navigation</h4>
+            <a href="#academic-view" class="has-tooltip" data-tooltip="Scrolls to the top of Academic Tutoring">Academic Tutoring</a>
+            <a href="#management" class="has-tooltip" data-tooltip="Shows you our team">Our Team (Management)</a>
+            <a href="#tutors" class="has-tooltip" data-tooltip="Shows you our active tutors">Tutors</a>
+          </div>
+
+          <div class="footer-col">
+            <h4>Legal &amp; Terms</h4>
+            <button
+              id="open-terms-btn"
+              class="footer-link-btn has-tooltip"
+              type="button"
+              data-tooltip="Opens our Terms and Conditions"
+            >
+              Terms and Conditions
+            </button>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <button
+            id="open-terms-bottom-btn"
+            class="footer-bottom-link has-tooltip"
+            type="button"
+            data-tooltip="Opens our Terms and Conditions"
+          >
+            Terms and Conditions
+          </button>
+          <p>&copy; <span id="year"></span> Jean Strategic Insights. All rights reserved.</p>
+        </div>
+      </footer>
     </section>
   </main>
+
+  <!-- Terms and Conditions Modal -->
+  <div id="terms-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="terms-title">Terms and Conditions</h3>
+        <button
+          id="close-terms-btn"
+          class="modal-close has-tooltip"
+          type="button"
+          data-tooltip="Closes Terms and Conditions"
+          aria-label="Close Terms and Conditions"
+        >
+          &times;
+        </button>
+      </div>
+      <div class="modal-body">
+        <p><strong>1. Scope of Services:</strong> Jean Strategic Insights provides academic tutoring and educational support intended to supplement regular coursework and independent study.</p>
+        <p><strong>2. Sessions &amp; Scheduling:</strong> Tutoring sessions are arranged by mutual agreement. Please provide advance notice if a scheduled session needs to be rescheduled.</p>
+        <p><strong>3. Technical &amp; Site Use:</strong> Website design, code, and technical systems are maintained by our technical team. Users agree not to disrupt or misuse site resources.</p>
+        <p><strong>4. Updates to Terms:</strong> These terms may be updated as services evolve. Continued use of the site indicates acceptance of current terms.</p>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
