@@ -40,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Staggered Slide-Up Observer
   const revealElements = document.querySelectorAll('.reveal-up');
   const revealObserver = new IntersectionObserver(
     (entries) => {
@@ -62,7 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  // Run slide-ups automatically on standalone pages like team.html
   if (!entryView) {
     requestAnimationFrame(triggerSlideUps);
   }
@@ -87,7 +85,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (continueBtn) continueBtn.addEventListener('click', showAcademicPage);
   if (backBtn) backBtn.addEventListener('click', showEntryPage);
 
-  // Flip Cards for Management & Tutors
   const flipCards = document.querySelectorAll('.flip-card');
   flipCards.forEach((card) => {
     card.addEventListener('click', () => {
@@ -102,7 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Terms and Conditions Modal
   const termsModal = document.getElementById('terms-modal');
   const openTermsBtn = document.getElementById('open-terms-btn');
   const openTermsBottomBtn = document.getElementById('open-terms-bottom-btn');
@@ -126,7 +122,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ASMR Floating Cubes Canvas
   const canvas = document.getElementById('cube-canvas');
   if (!canvas) return;
 

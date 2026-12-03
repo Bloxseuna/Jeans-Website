@@ -12,7 +12,8 @@
   --footer-bg: #131b2e;
   --footer-bottom-bg: #0b101d;
   --tooltip-bg: rgba(15, 23, 42, 0.94);
-  --hero-overlay: linear-gradient(180deg, rgba(9, 13, 22, 0.72), rgba(9, 13, 22, 0.86));
+  --hero-surface: #07090e;
+  --hero-overlay: linear-gradient(180deg, rgba(7, 9, 14, 0.22), rgba(7, 9, 14, 0.58));
   --shadow-card: 0 24px 56px rgba(0, 0, 0, 0.42);
   --cube-face: rgba(59, 130, 246, 0.08);
   --cube-edge: rgba(147, 197, 253, 0.22);
@@ -33,7 +34,8 @@
   --footer-bg: #e2e8f0;
   --footer-bottom-bg: #cbd5e1;
   --tooltip-bg: rgba(15, 23, 42, 0.92);
-  --hero-overlay: linear-gradient(180deg, rgba(241, 245, 249, 0.82), rgba(241, 245, 249, 0.92));
+  --hero-surface: #e2e8f0;
+  --hero-overlay: linear-gradient(180deg, rgba(241, 245, 249, 0.45), rgba(241, 245, 249, 0.75));
   --shadow-card: 0 20px 44px rgba(15, 23, 42, 0.1);
   --cube-face: rgba(37, 99, 235, 0.06);
   --cube-edge: rgba(37, 99, 235, 0.2);
@@ -161,9 +163,8 @@ body.locked {
 }
 
 .intro-logo-spinner {
-  width: min(260px, 72vw);
-  min-height: 120px;
-  padding: 14px 18px;
+  width: min(280px, 76vw);
+  padding: 12px 16px;
   border-radius: 26px;
   background: var(--card-bg);
   border: 1px solid rgba(59, 130, 246, 0.4);
@@ -178,7 +179,9 @@ body.locked {
 }
 
 .intro-logo-spinner img {
+  display: block;
   width: 100%;
+  height: auto;
   max-height: 110px;
   object-fit: contain;
   border-radius: 16px;
@@ -259,72 +262,57 @@ body.locked {
   padding: 24px;
 }
 
-/* Big Rectangle With Image As Background */
+/* Full-Bleed Image Background Without Side Clipping or Middle Frame */
 .center-card {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 28px;
+  justify-content: flex-end;
   text-align: center;
   width: 100%;
-  max-width: 820px;
-  min-height: 400px;
-  padding: 48px 36px;
+  max-width: 880px;
+  aspect-ratio: 16 / 9;
+  min-height: 340px;
+  padding: 36px;
+  background-color: var(--hero-surface);
   background-image: var(--hero-overlay), var(--logo-bg-image);
-  background-size: cover, cover;
+  background-size: 100% 100%, contain;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   border: 1px solid var(--card-border);
   border-radius: 28px;
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  transition: background-color 0.35s ease, border-color 0.35s ease, transform 0.3s ease;
+  transition: background-color 0.35s ease, border-color 0.35s ease;
 }
 
-/* Bigger Cornered Logo Box That Does Not Crop/Shrink The Image Tightly */
 .logo-box {
-  width: min(320px, 100%);
-  padding: 12px 16px;
-  border-radius: 22px;
+  padding: 6px 10px;
+  border-radius: 14px;
   background: var(--card-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  display: flex;
+  border: 1px solid var(--card-border);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.35s ease;
+  overflow: hidden;
 }
 
 .logo-box-sm {
-  width: auto;
   max-width: 150px;
-  padding: 6px 10px;
-  border-radius: 14px;
-}
-
-.center-card:hover .logo-box {
-  transform: scale(1.03);
 }
 
 .logo-box img {
   display: block;
-  width: 100%;
+  width: auto;
   height: auto;
-  max-height: 120px;
-  object-fit: contain;
-  border-radius: 14px;
-}
-
-.logo-box-sm img {
   max-height: 40px;
+  object-fit: contain;
   border-radius: 8px;
 }
 
 .continue-btn {
-  padding: 15px 42px;
+  padding: 15px 44px;
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -825,8 +813,9 @@ body.locked {
 
 @media (max-width: 640px) {
   .center-card {
-    min-height: 320px;
-    padding: 32px 20px;
+    aspect-ratio: auto;
+    min-height: 300px;
+    padding: 28px 20px;
   }
 
   .academic-header {
