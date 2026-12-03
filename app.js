@@ -21,6 +21,61 @@ document.addEventListener('DOMContentLoaded', () => {
     yearEl.textContent = new Date().getFullYear();
   }
 
+  const workspaceLoginLinks = document.querySelectorAll('[data-workspace-login-link]');
+  const workspaceSignupLinks = document.querySelectorAll('[data-workspace-signup-link]');
+  const setWorkspaceAccountLinks = (isSignedIn) => {
+    workspaceLoginLinks.forEach((link) => {
+      link.href = isSignedIn ? 'workspace.html' : 'workspace.html?mode=login';
+      link.textContent = isSignedIn ? 'Open Workspace' : 'Sign In';
+      if (link.hasAttribute('data-tooltip')) {
+        link.dataset.tooltip = isSignedIn
+          ? 'Open your signed-in Workspace'
+          : 'Sign in to your Workspace account';
+      }
+    });
+    workspaceSignupLinks.forEach((link) => {
+      link.hidden = isSignedIn;
+    });
+  };
+
+  const config = window.JSI_CONFIG || {};
+  if (
+    workspaceLoginLinks.length &&
+    config.SUPABASE_URL &&
+    !config.SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
+    config.SUPABASE_PUBLISHABLE_KEY &&
+    !config.SUPABASE_PUBLISHABLE_KEY.includes('YOUR_SUPABASE_PUBLISHABLE_KEY') &&
+    window.supabase?.createClient
+  ) {
+    try {
+      const workspaceAuthClient = window.supabase.createClient(
+        config.SUPABASE_URL,
+        config.SUPABASE_PUBLISHABLE_KEY,
+        {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        }
+      );
+      workspaceAuthClient.auth.onAuthStateChange((_event, session) => {
+        setWorkspaceAccountLinks(Boolean(session?.user));
+      });
+      (async () => {
+        try {
+          const { data, error } = await workspaceAuthClient.auth.getSession();
+          if (error) throw error;
+          setWorkspaceAccountLinks(Boolean(data.session?.user));
+        } catch (error) {
+          console.error('Could not check Workspace sign-in status on the main site.', error);
+        }
+      })();
+    } catch (error) {
+      console.error('Could not initialize Workspace sign-in status on the main site.', error);
+    }
+  }
+
   if (introStage) {
     setTimeout(() => {
       introStage.classList.add('hidden');

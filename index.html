@@ -69,8 +69,8 @@
     <!-- Entry Screen -->
     <section id="entry-view" class="entry-view">
       <nav class="entry-account-actions" aria-label="Workspace account">
-        <a href="workspace.html?mode=login">Sign In</a>
-        <a href="workspace.html?mode=signup">Create Account</a>
+        <a data-workspace-login-link href="workspace.html?mode=login">Sign In</a>
+        <a data-workspace-signup-link href="workspace.html?mode=signup">Create Account</a>
       </nav>
       <div class="center-card">
         <button
@@ -100,6 +100,7 @@
 
           <div class="header-actions">
             <a
+              data-workspace-login-link
               href="workspace.html?mode=login"
               class="primary-nav-btn has-tooltip"
               data-tooltip="Sign in to your Workspace account"
@@ -107,6 +108,7 @@
               Sign In
             </a>
             <a
+              data-workspace-signup-link
               href="workspace.html?mode=signup"
               class="secondary-btn has-tooltip"
               data-tooltip="Create a Workspace account"
@@ -271,6 +273,7 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
