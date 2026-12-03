@@ -12,7 +12,17 @@ document.addEventListener('DOMContentLoaded', () => {
   let supabaseInitError = null;
   if (hasRealSupabase) {
     try {
-      sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY);
+      sb = window.supabase.createClient(
+        cfg.SUPABASE_URL,
+        cfg.SUPABASE_PUBLISHABLE_KEY,
+        {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        }
+      );
     } catch (error) {
       supabaseInitError = error;
     }
@@ -43,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const startCameraBtn = document.getElementById('start-camera-btn');
   const stopCameraBtn = document.getElementById('stop-camera-btn');
   const qrFileInput = document.getElementById('passcode-image-input');
+  const qrFileName = document.getElementById('passcode-image-name');
   const showMyQrBtn = document.getElementById('show-my-qr-btn');
   const regenerateQrBtn = document.getElementById('regenerate-qr-btn');
   const rotatePasscodePanel = document.getElementById('rotate-passcode-panel');
@@ -70,12 +81,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const noteForm = document.getElementById('note-form');
   const workspaceNotesList = document.getElementById('workspace-notes-list');
   const noteAttachmentInput = document.getElementById('note-attachment');
+  const noteAttachmentName = document.getElementById('note-attachment-name');
   const filterChips = document.querySelectorAll('.filter-chip');
 
   const adminQrModal = document.getElementById('admin-passcode-modal');
   const closeAdminQrBtn = document.getElementById('close-admin-qr-btn');
   const adminStartCamBtn = document.getElementById('admin-start-cam-btn');
   const adminQrFileInput = document.getElementById('admin-passcode-image-input');
+  const adminQrFileName = document.getElementById('admin-passcode-image-name');
   const adminQrStatus = document.getElementById('admin-passcode-status');
   const loginQrStatus = document.getElementById('login-passcode-status');
   const welcomeModal = document.getElementById('welcome-modal');
@@ -134,6 +147,25 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const qrTokenStorageKey = (userId) => `jsi_workspace_qr_${userId}`;
+  const qrVerifiedStorageKey = (userId) => `jsi_workspace_verified_${userId}`;
+  const rememberPasscodeVerification = (userId) => {
+    qrVerifiedForSession = true;
+    sessionStorage.setItem(qrVerifiedStorageKey(userId), String(Date.now()));
+  };
+  const clearPasscodeVerification = (userId) => {
+    if (userId) sessionStorage.removeItem(qrVerifiedStorageKey(userId));
+    qrVerifiedForSession = false;
+  };
+
+  const syncFileInputName = (input, nameElement, emptyText) => {
+    if (nameElement) nameElement.textContent = input?.files?.[0]?.name || emptyText;
+  };
+
+  window.JSI_WORKSPACE_CONTEXT = {
+    getSupabaseClient: () => sb,
+    getCurrentProfile: () => currentProfile,
+    isManagementVerified: () => adminQrUnlocked
+  };
 
   const hideAllSteps = () => {
     [authStep, phoneStep, qrIssuedStep, qrGateStep, dashboardStep].forEach((el) => {
@@ -281,6 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const routeAfterAuth = async (profile) => {
     currentProfile = profile;
+    window.JSI_WORKSPACE_CONTEXT.profileChanged?.(profile);
     logoutBtn.classList.remove('hidden');
     hideAllSteps();
 
@@ -290,11 +323,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const savedQrToken = localStorage.getItem(qrTokenStorageKey(profile.id));
+    const savedVerificationTime = Number(
+      sessionStorage.getItem(qrVerifiedStorageKey(profile.id))
+    );
+    if (
+      Number.isFinite(savedVerificationTime) &&
+      savedVerificationTime > 0 &&
+      Date.now() - savedVerificationTime < 12 * 60 * 60 * 1000
+    ) {
+      qrVerifiedForSession = true;
+      if (savedQrToken) currentProfile.qr_token = savedQrToken;
+      openDashboard();
+      return;
+    }
+    clearPasscodeVerification(profile.id);
+
     if (savedQrToken) {
       const savedPasscodeValid = await verifyStoredPasscode(savedQrToken);
       if (savedPasscodeValid === true && /^\d{12}$/.test(savedQrToken)) {
         currentProfile.qr_token = savedQrToken;
         renderUserQrPass(currentProfile);
+        rememberPasscodeVerification(profile.id);
+        openDashboard();
+        return;
       } else if (savedPasscodeValid === true) {
         const replacementCode = generateQrToken();
         const { error } = await sb.rpc('rotate_workspace_passcode_secure', {
@@ -636,7 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (await verifyPasscode(passcode, false)) {
               setQrStatus(loginQrStatus, 'verified', 'Passcode matched. Opening your workspace…');
               await stopAnyScanners();
-              qrVerifiedForSession = true;
+              rememberPasscodeVerification(currentProfile.id);
               showBanner(`Passcode verified. Welcome, ${currentProfile.full_name}.`);
               openDashboard();
               showWelcomeModal();
@@ -666,6 +717,7 @@ document.addEventListener('DOMContentLoaded', () => {
     qrFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      syncFileInputName(qrFileInput, qrFileName, 'No image selected');
       hideBanner();
       await stopAnyScanners();
       setQrStatus(loginQrStatus, 'starting', 'Reading the selected passcode image…');
@@ -673,7 +725,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const passcode = await scanPasscodeImage(file, (state, message) => setQrStatus(loginQrStatus, state, message));
         if (await verifyPasscode(passcode, false)) {
           setQrStatus(loginQrStatus, 'verified', 'Passcode matched. Opening your workspace…');
-          qrVerifiedForSession = true;
+          rememberPasscodeVerification(currentProfile.id);
           showBanner(`Passcode verified. Welcome, ${currentProfile.full_name}.`);
           openDashboard();
           showWelcomeModal();
@@ -686,9 +738,14 @@ document.addEventListener('DOMContentLoaded', () => {
         showBanner(`Could not read the passcode from that image. ${error.message}`, true);
       } finally {
         qrFileInput.value = '';
+        syncFileInputName(qrFileInput, qrFileName, 'No image selected');
       }
     });
   }
+
+  noteAttachmentInput?.addEventListener('change', () => {
+    syncFileInputName(noteAttachmentInput, noteAttachmentName, 'No file selected');
+  });
 
   // Workspace Dashboard & Feed
   const loadWorkspacePosts = async () => {
@@ -766,7 +823,13 @@ document.addEventListener('DOMContentLoaded', () => {
     })}`;
   };
 
-  const renderTaskList = (list, tasks, progressByTaskId, isAssignment) => {
+  const renderTaskList = (
+    list,
+    tasks,
+    progressByTaskId,
+    isAssignment,
+    completedByTaskId = new Map()
+  ) => {
     if (!list) return;
     if (!tasks.length) {
       list.innerHTML = `<article class="workspace-empty-state">No ${isAssignment ? 'shared assignments' : 'personal tasks'} yet.</article>`;
@@ -781,9 +844,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const canDelete =
           !isAssignment ||
           (task.created_by === currentProfile?.id &&
-            ['Tutor', 'Management'].includes(currentProfile?.role));
+            ['Tutor', 'Management'].includes(currentProfile?.role) &&
+            (currentProfile.role !== 'Management' || adminQrUnlocked));
         const details = task.details
           ? `<p class="workspace-item-description">${escapeHtml(task.details)}</p>`
+          : '';
+        const canViewCompletions =
+          isAssignment &&
+          task.created_by === currentProfile?.id &&
+          ['Tutor', 'Management'].includes(currentProfile?.role) &&
+          (currentProfile.role !== 'Management' || adminQrUnlocked);
+        const completedNames = completedByTaskId.get(task.id) || [];
+        const completionRoster = canViewCompletions
+          ? `<p class="task-completion-roster"><strong>Completed by (${completedNames.length})</strong><span>${completedNames.length ? completedNames.map(escapeHtml).join(', ') : 'No students yet'}</span></p>`
           : '';
         return `
           <article class="workspace-item-card${isComplete ? ' is-complete' : ''}">
@@ -791,6 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="task-state">${isComplete ? 'Completed' : 'In progress'}</span>
               <h4>${escapeHtml(task.title)}</h4>
               ${details}
+              ${completionRoster}
               <span class="workspace-item-date">${escapeHtml(formatDueDate(task.due_at))}</span>
             </div>
             <div class="workspace-item-actions">
@@ -884,8 +958,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const progressByTaskId = new Map(
       (progressResult.data || []).map((progress) => [progress.task_id, progress.is_complete])
     );
+    const shouldLoadCompletions =
+      currentProfile.role === 'Tutor' ||
+      (currentProfile.role === 'Management' && adminQrUnlocked);
+    const ownedAssignmentIds = shouldLoadCompletions
+      ? (assignmentsResult.data || [])
+          .filter((task) => task.created_by === currentProfile.id)
+          .map((task) => task.id)
+      : [];
+    let completedByTaskId = new Map();
+    if (ownedAssignmentIds.length) {
+      const { data: completions, error: completionError } = await sb.rpc(
+        'workspace_assignment_completions',
+        { requested_task_ids: ownedAssignmentIds }
+      );
+      if (completionError) {
+        showBanner(`Could not load assignment completion names: ${completionError.message}`, true);
+      } else {
+        completedByTaskId = (completions || []).reduce((groups, completion) => {
+          const names = groups.get(completion.task_id) || [];
+          names.push(completion.student_name);
+          groups.set(completion.task_id, names);
+          return groups;
+        }, new Map());
+      }
+    }
     renderTaskList(personalTaskList, personalResult.data || [], progressByTaskId, false);
-    renderTaskList(sharedTaskList, assignmentsResult.data || [], progressByTaskId, true);
+    renderTaskList(
+      sharedTaskList,
+      assignmentsResult.data || [],
+      progressByTaskId,
+      true,
+      completedByTaskId
+    );
   };
 
   const renderWorkspaceNotes = async (notes) => {
@@ -1016,7 +1121,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     loadWorkspacePosts();
     loadWorkspaceTasks();
+    window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
     loadWorkspaceNotes();
+    window.JSI_WORKSPACE_CALLS?.loadRooms();
   };
 
   if (dashViewQrBtn) {
@@ -1067,6 +1174,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       currentProfile.qr_token = newPasscode;
       localStorage.setItem(qrTokenStorageKey(currentProfile.id), newPasscode);
+      clearPasscodeVerification(currentProfile.id);
       rotatePasscodeForm.reset();
       rotatePasscodePanel?.classList.add('hidden');
       renderUserQrPass(currentProfile);
@@ -1107,6 +1215,9 @@ document.addEventListener('DOMContentLoaded', () => {
     adminStudio.classList.remove('hidden');
     showBanner('Management passcode verified. Admin Portal unlocked.');
     loadWorkspacePosts();
+    loadWorkspaceTasks();
+    window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
+    window.JSI_WORKSPACE_CALLS?.loadRooms();
   };
 
   if (adminStartCamBtn) {
@@ -1137,6 +1248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     adminQrFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      syncFileInputName(adminQrFileInput, adminQrFileName, 'No image selected');
       await stopAnyScanners();
       setQrStatus(adminQrStatus, 'starting', 'Reading the selected passcode image…');
       try {
@@ -1152,6 +1264,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showBanner(`Could not verify the passcode from that image. ${error.message}`, true);
       } finally {
         adminQrFileInput.value = '';
+        syncFileInputName(adminQrFileInput, adminQrFileName, 'No image selected');
       }
     });
   }
@@ -1162,6 +1275,9 @@ document.addEventListener('DOMContentLoaded', () => {
       adminQrUnlocked = false;
       adminStudio.classList.add('hidden');
       loadWorkspacePosts();
+      loadWorkspaceTasks();
+      window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
+      window.JSI_WORKSPACE_CALLS?.loadRooms();
       if (error) {
         showBanner(
           `Admin Studio is locked in this browser, but server-side verification could not be revoked and will expire within five minutes: ${error.message}`,
@@ -1350,6 +1466,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       noteForm.reset();
+      syncFileInputName(noteAttachmentInput, noteAttachmentName, 'No file selected');
       showBanner('Private note saved.');
       await loadWorkspaceNotes();
     });
@@ -1359,13 +1476,16 @@ document.addEventListener('DOMContentLoaded', () => {
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await stopAnyScanners();
+      await window.JSI_WORKSPACE_CALLS?.leaveRoom();
       const { error: revokeError } = await sb.rpc('revoke_workspace_admin_verification');
       const { error } = await sb.auth.signOut();
       if (error) {
         showBanner(`Could not sign out: ${error.message}`, true);
         return;
       }
+      clearPasscodeVerification(currentProfile?.id);
       currentProfile = null;
+      window.JSI_WORKSPACE_CONTEXT.profileChanged?.(null);
       qrVerifiedForSession = false;
       adminQrUnlocked = false;
       adminStudio.classList.add('hidden');

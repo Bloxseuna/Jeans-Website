@@ -47,12 +47,6 @@
 .theme-settings-fields select {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  background: var(--btn-secondary-bg);
-  color: var(--text-main);
-  font: inherit;
 }
 
 .accent-picker-row {
@@ -727,14 +721,13 @@ body.locked {
   transform-style: preserve-3d;
 }
 
-.flip-card:hover .flip-card-inner {
-  transform: translateY(-4px);
+.flip-card:hover .flip-card-inner,
+.flip-card:focus-visible .flip-card-inner {
+  transform: rotateY(180deg) translateY(-4px);
 }
 
 .flip-card.flipped .flip-card-inner,
-.flip-card.flipped:hover .flip-card-inner,
-.flip-card.auto-flipped .flip-card-inner,
-.flip-card.auto-flipped:hover .flip-card-inner {
+.flip-card.flipped:hover .flip-card-inner {
   transform: rotateY(180deg);
 }
 
@@ -931,7 +924,8 @@ body.locked {
 
 .form-group input,
 .form-group select,
-.form-group textarea {
+.form-group textarea,
+.theme-settings-fields select {
   width: 100%;
   padding: 12px 14px;
   border-radius: 12px;
@@ -940,6 +934,22 @@ body.locked {
   color: var(--text-main);
   font-family: inherit;
   font-size: 0.94rem;
+}
+
+.form-group select,
+.theme-settings-fields select {
+  appearance: none;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  cursor: pointer;
+}
+
+.form-group select option,
+.theme-settings-fields select option {
+  background: var(--card-bg);
+  color: var(--text-main);
 }
 
 .form-group input:focus,
@@ -1011,6 +1021,62 @@ body.locked {
 
 .file-upload-label {
   cursor: pointer;
+}
+
+.file-picker-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-picker-input:focus-visible + .file-picker,
+.file-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.file-picker {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--btn-secondary-bg);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.file-picker-button {
+  flex: 0 0 auto;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.file-picker:hover .file-picker-button {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.file-picker-name {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .passcode-reader-box {
@@ -1843,5 +1909,291 @@ body.locked {
   .admin-studio-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+.file-picker-control {
+  min-width: 0;
+}
+
+.file-picker-compact {
+  width: auto;
+  min-height: 42px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.workspace-calls-module {
+  margin-bottom: 20px;
+}
+
+.workspace-calls-module .module-description {
+  max-width: 760px;
+  margin-bottom: 18px;
+}
+
+.call-room-form {
+  max-width: 850px;
+  margin-bottom: 18px;
+}
+
+.call-status {
+  min-height: 1.4em;
+  margin: 8px 0 12px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.call-status.is-error {
+  color: #dc2626;
+}
+
+.call-room-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.call-room-card,
+.call-participants-panel,
+.call-chat-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--btn-secondary-bg);
+}
+
+.call-room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.call-room-card h4 {
+  overflow-wrap: anywhere;
+}
+
+.call-room-meta {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.call-room-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.active-call-panel {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  background: var(--card-bg);
+}
+
+.active-call-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.active-call-header h4 {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+}
+
+.active-call-header .call-status {
+  margin-bottom: 0;
+}
+
+.call-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  min-height: 150px;
+}
+
+.call-video-tile {
+  position: relative;
+  display: grid;
+  min-height: 180px;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: #0f172a;
+  color: #fff;
+}
+
+.call-video-tile video {
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+  object-fit: cover;
+}
+
+.call-video-tile .participant-name {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.call-audio-bin {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 14px 0;
+}
+
+.call-controls button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-main);
+}
+
+.call-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.75fr) minmax(260px, 1.25fr);
+  gap: 12px;
+}
+
+.call-participants-panel h4,
+.call-chat-panel h4 {
+  margin-bottom: 12px;
+}
+
+.call-participant-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.call-participant-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.call-hand-status {
+  color: var(--accent-hover);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.call-chat-messages {
+  display: flex;
+  min-height: 170px;
+  max-height: 280px;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.call-chat-message {
+  overflow-wrap: anywhere;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.call-chat-message strong {
+  color: var(--accent-hover);
+}
+
+.call-chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.call-chat-form input {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 11px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.task-completion-roster {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.task-completion-roster strong {
+  color: var(--text-main);
+}
+
+@media (max-width: 640px) {
+  .file-picker {
+    gap: 8px;
+  }
+
+  .file-picker-button {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+  }
+
+  .file-picker-name {
+    font-size: 0.78rem;
+  }
+
+  .file-picker-compact {
+    width: 100%;
+  }
+
+  .active-call-header {
+    flex-direction: column;
+  }
+
+  .call-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .call-video-grid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }

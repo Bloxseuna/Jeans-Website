@@ -224,6 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const flipCards = document.querySelectorAll('.flip-card');
   flipCards.forEach((card) => {
     card.addEventListener('click', () => {
+      if (window.matchMedia('(hover: hover)').matches) return;
       card.classList.toggle('flipped');
     });
 
@@ -234,29 +235,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
-
-  if (flipCards.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    let nextCardIndex = 0;
-    const autoFlipNextCard = () => {
-      if (document.hidden) return;
-      for (let attempt = 0; attempt < flipCards.length; attempt += 1) {
-        const card = flipCards[nextCardIndex % flipCards.length];
-        nextCardIndex += 1;
-        if (
-          card.classList.contains('flipped') ||
-          card.matches(':hover') ||
-          card.contains(document.activeElement)
-        ) {
-          continue;
-        }
-        card.classList.add('auto-flipped');
-        window.setTimeout(() => card.classList.remove('auto-flipped'), 2400);
-        break;
-      }
-    };
-    window.setTimeout(autoFlipNextCard, 1600);
-    window.setInterval(autoFlipNextCard, 5200);
-  }
 
   // Terms and Conditions Modal
   const termsModal = document.getElementById('terms-modal');

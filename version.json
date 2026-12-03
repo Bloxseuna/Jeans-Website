@@ -1,4 +1,4 @@
 {
-  "version": "2.1.0",
-  "notes": "Workspace tasks and private notes, profile banner, custom themes, and team card animations"
+  "version": "2.2.0",
+  "notes": "Persistent workspace sessions, LiveKit calls, custom controls, and task completion tracking"
 }

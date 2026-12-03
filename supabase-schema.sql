@@ -512,6 +512,94 @@ create policy "Users manage their own assignment progress"
     )
   );
 
+create or replace function public.workspace_assignment_completions(requested_task_ids uuid[])
+returns table (task_id uuid, student_name text, completed_at timestamptz)
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  caller_role text := public.current_workspace_role();
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if caller_role not in ('Tutor', 'Management')
+    or (caller_role = 'Management' and not public.workspace_admin_is_verified()) then
+    raise exception 'Tutor or verified Management access is required';
+  end if;
+
+  return query
+  select progress_row.task_id, profile_row.full_name, progress_row.updated_at
+  from public.workspace_task_progress as progress_row
+  join public.workspace_tasks as task_row on task_row.id = progress_row.task_id
+  join public.profiles as profile_row on profile_row.id = progress_row.user_id
+  where progress_row.task_id = any(coalesce(requested_task_ids, array[]::uuid[]))
+    and progress_row.is_complete
+    and task_row.task_type = 'assignment'
+    and task_row.created_by = auth.uid()
+  order by progress_row.updated_at desc;
+end;
+$$;
+
+revoke all on function public.workspace_assignment_completions(uuid[]) from public, anon, authenticated;
+grant execute on function public.workspace_assignment_completions(uuid[]) to authenticated;
+
+create table if not exists public.workspace_rooms (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(btrim(title)) between 1 and 100),
+  room_type text not null check (room_type in ('meeting', 'class')),
+  created_by uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists workspace_rooms_created_idx
+  on public.workspace_rooms (created_at desc);
+
+alter table public.workspace_rooms enable row level security;
+revoke all on public.workspace_rooms from anon, authenticated;
+grant select, insert, delete on public.workspace_rooms to authenticated;
+
+drop policy if exists "Authenticated users can view workspace rooms" on public.workspace_rooms;
+drop policy if exists "Users create allowed workspace rooms" on public.workspace_rooms;
+drop policy if exists "Creators can close workspace rooms" on public.workspace_rooms;
+create policy "Authenticated users can view workspace rooms"
+  on public.workspace_rooms for select
+  to authenticated
+  using (true);
+
+create policy "Users create allowed workspace rooms"
+  on public.workspace_rooms for insert
+  to authenticated
+  with check (
+    created_by = auth.uid()
+    and (
+      room_type = 'meeting'
+      or (
+        room_type = 'class'
+        and (
+          public.current_workspace_role() = 'Tutor'
+          or (
+            public.current_workspace_role() = 'Management'
+            and public.workspace_admin_is_verified()
+          )
+        )
+      )
+    )
+  );
+
+create policy "Creators can close workspace rooms"
+  on public.workspace_rooms for delete
+  to authenticated
+  using (
+    created_by = auth.uid()
+    and (
+      public.current_workspace_role() <> 'Management'
+      or public.workspace_admin_is_verified()
+    )
+  );
+
 create table if not exists public.workspace_notes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

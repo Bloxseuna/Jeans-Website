@@ -94,7 +94,7 @@
 
         <form id="login-form" class="ws-form">
           <h3>Workspace Sign In</h3>
-          <p class="ws-sub">Sign in with your email and password, then scan your 12-digit Workspace passcode as an additional access check. It does not verify email ownership.</p>
+          <p class="ws-sub">Sign in once on this browser, then scan your 12-digit passcode. Your session is remembered across page reloads; sign out on shared devices. The passcode does not verify email ownership.</p>
           <div class="form-group">
             <label for="login-email">Email Address</label>
             <input id="login-email" type="email" required placeholder="you@example.com" />
@@ -172,10 +172,13 @@
         <div class="passcode-scanner-controls">
           <button id="start-camera-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
           <button id="stop-camera-btn" class="secondary-btn hidden" type="button">Stop Camera</button>
-          <label class="secondary-btn file-upload-label">
-            Read Passcode Image
-            <input id="passcode-image-input" type="file" accept="image/*" class="hidden" />
-          </label>
+          <div class="file-picker-control">
+            <input id="passcode-image-input" class="file-picker-input" type="file" accept="image/*" />
+            <label class="file-picker file-picker-compact" for="passcode-image-input">
+              <span class="file-picker-button">Choose image</span>
+              <span id="passcode-image-name" class="file-picker-name">No image selected</span>
+            </label>
+          </div>
           <button id="show-my-qr-btn" class="secondary-btn" type="button">View My Passcode</button>
           <button id="regenerate-qr-btn" class="secondary-btn" type="button">Rotate Passcode</button>
         </div>
@@ -255,6 +258,68 @@
           </form>
         </section>
 
+        <section id="workspace-calls-section" class="ws-panel workspace-calls-module">
+          <div class="module-heading">
+            <div>
+              <span class="pill">Live meetings &amp; classes</span>
+              <h3>Voice, video &amp; screen sharing</h3>
+            </div>
+            <button id="refresh-rooms-btn" class="secondary-btn" type="button">Refresh rooms</button>
+          </div>
+          <p class="module-description">Create a meeting or, if you are a Tutor or Management member, a class. Join with live camera, microphone, screen sharing, chat, and raise-hand controls.</p>
+          <form id="workspace-room-form" class="ws-form call-room-form">
+            <div class="admin-row">
+              <div class="form-group">
+                <label for="workspace-room-title">Room name</label>
+                <input id="workspace-room-title" name="title" type="text" maxlength="100" required placeholder="e.g. Algebra study room" />
+              </div>
+              <div class="form-group">
+                <label for="workspace-room-type">Room type</label>
+                <select id="workspace-room-type" name="room_type">
+                  <option value="meeting">Meeting</option>
+                  <option value="class">Class (Tutor or Management)</option>
+                </select>
+              </div>
+            </div>
+            <button class="primary-nav-btn" type="submit">Create room</button>
+          </form>
+          <p id="workspace-room-status" class="call-status" role="status" aria-live="polite">Loading available rooms…</p>
+          <div id="workspace-room-list" class="call-room-list" aria-live="polite"></div>
+          <section id="active-call-panel" class="active-call-panel hidden" aria-label="Active call">
+            <div class="active-call-header">
+              <div>
+                <span class="pill" id="active-call-type">Meeting</span>
+                <h4 id="active-call-title">Connecting…</h4>
+                <p id="active-call-status" class="call-status" role="status" aria-live="polite">Connecting to the room…</p>
+              </div>
+              <button id="leave-call-btn" class="secondary-btn" type="button">Leave room</button>
+            </div>
+            <div id="call-video-grid" class="call-video-grid" aria-live="polite"></div>
+            <div id="call-audio-bin" class="call-audio-bin" aria-hidden="true"></div>
+            <div class="call-controls" aria-label="Call controls">
+              <button id="toggle-microphone-btn" class="secondary-btn" type="button" aria-pressed="false">Turn microphone on</button>
+              <button id="toggle-camera-btn" class="secondary-btn" type="button" aria-pressed="false">Turn camera on</button>
+              <button id="toggle-screen-share-btn" class="secondary-btn" type="button" aria-pressed="false">Share screen</button>
+              <button id="toggle-hand-btn" class="secondary-btn" type="button" aria-pressed="false">Request to speak</button>
+            </div>
+            <div class="call-bottom-grid">
+              <section class="call-participants-panel">
+                <h4>People in this room</h4>
+                <ul id="call-participant-list" class="call-participant-list"></ul>
+              </section>
+              <section class="call-chat-panel">
+                <h4>Room chat</h4>
+                <div id="call-chat-messages" class="call-chat-messages" role="log" aria-live="polite"></div>
+                <form id="call-chat-form" class="call-chat-form">
+                  <label class="sr-only" for="call-chat-input">Message</label>
+                  <input id="call-chat-input" maxlength="1000" autocomplete="off" placeholder="Write a message…" required />
+                  <button class="primary-nav-btn" type="submit">Send</button>
+                </form>
+              </section>
+            </div>
+          </section>
+        </section>
+
         <div class="workspace-v2-grid">
           <section class="workspace-module">
             <div class="module-heading">
@@ -310,7 +375,13 @@
               </div>
               <div class="form-group">
                 <label for="note-attachment">Attach a file (optional, max 10 MB)</label>
-                <input id="note-attachment" name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx" />
+                <div class="file-picker-control">
+                  <input id="note-attachment" name="attachment" class="file-picker-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx" />
+                  <label class="file-picker" for="note-attachment">
+                    <span class="file-picker-button">Choose file</span>
+                    <span id="note-attachment-name" class="file-picker-name">No file selected</span>
+                  </label>
+                </div>
               </div>
               <button type="submit" class="primary-nav-btn">Save Private Note</button>
             </form>
@@ -468,10 +539,13 @@
         <p>Scan or upload your Management passcode to reveal the publishing form. Supabase verifies Management permissions when a post is submitted.</p>
         <div class="passcode-scanner-controls">
           <button id="admin-start-cam-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
-          <label class="secondary-btn file-upload-label">
-            Read Passcode Image
-            <input id="admin-passcode-image-input" type="file" accept="image/*" class="hidden" />
-          </label>
+          <div class="file-picker-control">
+            <input id="admin-passcode-image-input" class="file-picker-input" type="file" accept="image/*" />
+            <label class="file-picker file-picker-compact" for="admin-passcode-image-input">
+              <span class="file-picker-button">Choose image</span>
+              <span id="admin-passcode-image-name" class="file-picker-name">No image selected</span>
+            </label>
+          </div>
         </div>
         <p id="admin-passcode-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Start the camera or upload a passcode image.</p>
         <div id="admin-passcode-reader" class="passcode-reader-box"></div>
@@ -524,5 +598,6 @@
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script src="workspace.js"></script>
+  <script src="workspace-calls.js"></script>
 </body>
 </html>

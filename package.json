@@ -1,0 +1,11 @@
+{
+  "name": "jean-strategic-insights-website",
+  "private": true,
+  "version": "2.2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "livekit-server-sdk": "^2.20.1"
+  }
+}
