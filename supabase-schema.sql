@@ -551,15 +551,22 @@ create table if not exists public.workspace_rooms (
   title text not null check (length(btrim(title)) between 1 and 100),
   room_type text not null check (room_type in ('meeting', 'class')),
   created_by uuid not null references auth.users(id) on delete cascade,
+  scheduled_at timestamptz,
+  participant_user_ids uuid[],
   created_at timestamptz not null default now()
 );
+
+alter table public.workspace_rooms
+  add column if not exists scheduled_at timestamptz,
+  add column if not exists participant_user_ids uuid[];
 
 create index if not exists workspace_rooms_created_idx
   on public.workspace_rooms (created_at desc);
 
 alter table public.workspace_rooms enable row level security;
 revoke all on public.workspace_rooms from anon, authenticated;
-grant select, insert, delete on public.workspace_rooms to authenticated;
+grant select, delete on public.workspace_rooms to authenticated;
+grant insert (title, room_type, created_by) on public.workspace_rooms to authenticated;
 
 drop policy if exists "Authenticated users can view workspace rooms" on public.workspace_rooms;
 drop policy if exists "Users create allowed workspace rooms" on public.workspace_rooms;
@@ -567,7 +574,10 @@ drop policy if exists "Creators can close workspace rooms" on public.workspace_r
 create policy "Authenticated users can view workspace rooms"
   on public.workspace_rooms for select
   to authenticated
-  using (true);
+  using (
+    participant_user_ids is null
+    or auth.uid() = any(participant_user_ids)
+  );
 
 create policy "Users create allowed workspace rooms"
   on public.workspace_rooms for insert
@@ -599,6 +609,261 @@ create policy "Creators can close workspace rooms"
       or public.workspace_admin_is_verified()
     )
   );
+
+create table if not exists public.workspace_meeting_requests (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references auth.users(id) on delete cascade,
+  requested_at timestamptz not null,
+  message text not null default '' check (length(message) <= 1000),
+  status text not null default 'pending'
+    check (status in ('pending', 'confirmed', 'declined', 'cancelled')),
+  room_id uuid references public.workspace_rooms(id) on delete set null,
+  responded_by uuid references auth.users(id) on delete set null,
+  responded_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table public.workspace_meeting_requests
+  add column if not exists room_id uuid references public.workspace_rooms(id) on delete set null;
+
+create index if not exists workspace_meeting_requests_requester_idx
+  on public.workspace_meeting_requests (requester_id, created_at desc);
+create index if not exists workspace_meeting_requests_schedule_idx
+  on public.workspace_meeting_requests (status, requested_at);
+
+alter table public.workspace_meeting_requests enable row level security;
+revoke all on public.workspace_meeting_requests from anon, authenticated;
+grant select on public.workspace_meeting_requests to authenticated;
+
+drop policy if exists "Users can view their founder meeting requests" on public.workspace_meeting_requests;
+create policy "Users can view their founder meeting requests"
+  on public.workspace_meeting_requests for select
+  to authenticated
+  using (
+    requester_id = auth.uid()
+    or (
+      public.current_workspace_role() = 'Management'
+      and public.workspace_admin_is_verified()
+    )
+  );
+
+create or replace function public.workspace_request_founder_meeting(
+  requested_meeting_at timestamptz,
+  requested_message text default ''
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  request_id uuid;
+  clean_message text := btrim(coalesce(requested_message, ''));
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  if requested_meeting_at is null or requested_meeting_at <= now() then
+    raise exception 'Choose a meeting time in the future';
+  end if;
+  if length(clean_message) > 1000 then
+    raise exception 'Meeting notes must be 1000 characters or fewer';
+  end if;
+
+  insert into public.workspace_meeting_requests (
+    requester_id,
+    requested_at,
+    message
+  )
+  values (auth.uid(), requested_meeting_at, clean_message)
+  returning id into request_id;
+
+  return request_id;
+end;
+$$;
+
+create or replace function public.workspace_list_founder_meeting_requests()
+returns table (
+  id uuid,
+  requester_id uuid,
+  requester_name text,
+  requester_email text,
+  requested_at timestamptz,
+  message text,
+  status text,
+  room_id uuid,
+  created_at timestamptz,
+  responded_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+begin
+  if auth.uid() is null
+    or public.current_workspace_role() <> 'Management'
+    or not public.workspace_admin_is_verified() then
+    raise exception 'Verified Management access is required';
+  end if;
+
+  return query
+  select
+    request_row.id,
+    request_row.requester_id,
+    profile_row.full_name,
+    profile_row.email,
+    request_row.requested_at,
+    request_row.message,
+    request_row.status,
+    request_row.room_id,
+    request_row.created_at,
+    request_row.responded_at
+  from public.workspace_meeting_requests as request_row
+  join public.profiles as profile_row on profile_row.id = request_row.requester_id
+  order by
+    case when request_row.status = 'pending' then 0 else 1 end,
+    request_row.requested_at asc;
+end;
+$$;
+
+create or replace function public.workspace_respond_founder_meeting_request(
+  requested_request_id uuid,
+  requested_decision text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  request_row public.workspace_meeting_requests%rowtype;
+  founder_user_id uuid;
+  requester_name text;
+  scheduled_room_id uuid;
+begin
+  if auth.uid() is null
+    or public.current_workspace_role() <> 'Management'
+    or not public.workspace_admin_is_verified() then
+    raise exception 'Verified Management access is required';
+  end if;
+  if requested_decision is null or requested_decision not in ('confirmed', 'declined') then
+    raise exception 'Decision must be confirmed or declined';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('workspace-founder-meeting-confirmations'));
+  select *
+    into request_row
+    from public.workspace_meeting_requests
+    where id = requested_request_id
+    for update;
+
+  if not found then
+    raise exception 'This request no longer exists';
+  end if;
+  if request_row.status <> 'pending' then
+    raise exception 'This request is no longer pending';
+  end if;
+
+  if requested_decision = 'confirmed' and exists (
+    select 1
+    from public.workspace_meeting_requests as existing_request
+    where existing_request.status = 'confirmed'
+      and existing_request.id <> request_row.id
+      and existing_request.requested_at < request_row.requested_at + interval '30 minutes'
+      and existing_request.requested_at + interval '30 minutes' > request_row.requested_at
+  ) then
+    raise exception 'That time conflicts with another confirmed meeting';
+  end if;
+
+  if requested_decision = 'confirmed' then
+    select id
+      into founder_user_id
+      from public.profiles
+      where lower(email) = 'jean.dommisse@gmail.com'
+      limit 1;
+    if founder_user_id is null then
+      raise exception 'The Founder Workspace account could not be found';
+    end if;
+
+    select full_name
+      into requester_name
+      from public.profiles
+      where id = request_row.requester_id;
+
+    insert into public.workspace_rooms (
+      title,
+      room_type,
+      created_by,
+      scheduled_at,
+      participant_user_ids
+    )
+    values (
+      left('Founder meeting - ' || coalesce(requester_name, 'Workspace member'), 100),
+      'meeting',
+      founder_user_id,
+      request_row.requested_at,
+      array[request_row.requester_id, founder_user_id]
+    )
+    returning id into scheduled_room_id;
+  end if;
+
+  update public.workspace_meeting_requests
+    set status = requested_decision,
+        room_id = scheduled_room_id,
+        responded_by = auth.uid(),
+        responded_at = now()
+    where id = request_row.id;
+end;
+$$;
+
+create or replace function public.workspace_cancel_founder_meeting_request(
+  requested_request_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  scheduled_room_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select room_id
+    into scheduled_room_id
+    from public.workspace_meeting_requests
+    where id = requested_request_id
+      and requester_id = auth.uid()
+      and status in ('pending', 'confirmed')
+    for update;
+  if not found then
+    raise exception 'This request cannot be cancelled';
+  end if;
+
+  update public.workspace_meeting_requests
+    set status = 'cancelled',
+        room_id = null,
+        responded_by = auth.uid(),
+        responded_at = now()
+    where id = requested_request_id
+      and requester_id = auth.uid();
+
+  if scheduled_room_id is not null then
+    delete from public.workspace_rooms where id = scheduled_room_id;
+  end if;
+end;
+$$;
+
+revoke all on function public.workspace_request_founder_meeting(timestamptz, text) from public, anon, authenticated;
+revoke all on function public.workspace_list_founder_meeting_requests() from public, anon, authenticated;
+revoke all on function public.workspace_respond_founder_meeting_request(uuid, text) from public, anon, authenticated;
+revoke all on function public.workspace_cancel_founder_meeting_request(uuid) from public, anon, authenticated;
+grant execute on function public.workspace_request_founder_meeting(timestamptz, text) to authenticated;
+grant execute on function public.workspace_list_founder_meeting_requests() to authenticated;
+grant execute on function public.workspace_respond_founder_meeting_request(uuid, text) to authenticated;
+grant execute on function public.workspace_cancel_founder_meeting_request(uuid) to authenticated;
 
 create table if not exists public.workspace_notes (
   id uuid primary key default gen_random_uuid(),

@@ -258,6 +258,42 @@
           </form>
         </section>
 
+        <section id="founder-meeting-module" class="ws-panel founder-meeting-module">
+          <div class="module-heading">
+            <div>
+              <span class="pill">Meet with the Founder</span>
+              <h3>Request a meeting</h3>
+            </div>
+            <button id="refresh-founder-meetings-btn" class="secondary-btn" type="button">Refresh requests</button>
+          </div>
+          <p class="module-description">Request a 30-minute meeting time in your local timezone. The meeting is not confirmed until the Founder or Management approves it.</p>
+          <form id="founder-meeting-request-form" class="ws-form founder-meeting-form">
+            <div class="admin-row">
+              <div class="form-group">
+                <label for="founder-meeting-time">Preferred date and time</label>
+                <input id="founder-meeting-time" name="requested_at" type="datetime-local" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="founder-meeting-message">What would you like to discuss? (optional)</label>
+              <textarea id="founder-meeting-message" name="message" rows="3" maxlength="1000" placeholder="Add a short note for the Founder..."></textarea>
+            </div>
+            <button id="founder-meeting-submit-btn" class="primary-nav-btn" type="submit">Request meeting</button>
+          </form>
+          <p id="founder-meeting-status" class="call-status" role="status" aria-live="polite"></p>
+          <h4 class="meeting-list-heading">Your meeting requests</h4>
+          <div id="founder-meeting-my-requests" class="call-room-list" aria-live="polite"></div>
+          <section id="founder-meeting-admin-panel" class="meeting-admin-panel hidden" aria-labelledby="founder-meeting-admin-title">
+            <div class="module-heading">
+              <div>
+                <span class="pill">Management</span>
+                <h4 id="founder-meeting-admin-title">Requests to meet the Founder</h4>
+              </div>
+            </div>
+            <div id="founder-meeting-admin-requests" class="call-room-list" aria-live="polite"></div>
+          </section>
+        </section>
+
         <section id="workspace-calls-section" class="ws-panel workspace-calls-module">
           <div class="module-heading">
             <div>
@@ -599,5 +635,6 @@
   <script src="app.js"></script>
   <script src="workspace.js"></script>
   <script src="workspace-calls.js"></script>
+  <script src="workspace-scheduling.js"></script>
 </body>
 </html>

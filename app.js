@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const workspaceLoginLinks = document.querySelectorAll('[data-workspace-login-link]');
   const workspaceSignupLinks = document.querySelectorAll('[data-workspace-signup-link]');
+  const workspaceAccountSummary = document.getElementById('workspace-account-summary');
+  const workspaceAccountRole = document.getElementById('workspace-account-role');
+  const workspaceAccountEmail = document.getElementById('workspace-account-email');
+  let workspaceAccountRequest = 0;
   const setWorkspaceAccountLinks = (isSignedIn) => {
     workspaceLoginLinks.forEach((link) => {
       link.href = isSignedIn ? 'workspace.html' : 'workspace.html?mode=login';
@@ -36,6 +40,44 @@ document.addEventListener('DOMContentLoaded', () => {
     workspaceSignupLinks.forEach((link) => {
       link.hidden = isSignedIn;
     });
+    workspaceAccountSummary?.classList.toggle('hidden', !isSignedIn);
+  };
+
+  const updateWorkspaceAccount = async (session, client) => {
+    const requestId = ++workspaceAccountRequest;
+    const user = session?.user;
+    setWorkspaceAccountLinks(Boolean(user));
+    if (!user) return;
+
+    if (workspaceAccountEmail) {
+      workspaceAccountEmail.textContent = user.email || 'Email unavailable';
+    }
+    if (workspaceAccountRole) workspaceAccountRole.textContent = 'Loading role…';
+
+    try {
+      const { data: role, error } = await client.rpc('current_workspace_role');
+      if (error) throw error;
+      if (requestId !== workspaceAccountRequest) return;
+
+      const email = String(user.email || '').toLowerCase();
+      const displayRole =
+        role === 'Management'
+          ? email === 'jean.dommisse@gmail.com'
+            ? 'Founder'
+            : email === 'bloxseuna@gmail.com'
+              ? 'Systems Chief'
+              : 'Management'
+          : role === 'Member'
+            ? 'Student'
+            : role || 'Member';
+      if (workspaceAccountRole) {
+        workspaceAccountRole.textContent = `${displayRole} account`;
+      }
+    } catch (error) {
+      if (requestId !== workspaceAccountRequest) return;
+      if (workspaceAccountRole) workspaceAccountRole.textContent = 'Role unavailable';
+      console.error('Could not load the Workspace role on the main site.', error);
+    }
   };
 
   const config = window.JSI_CONFIG || {};
@@ -60,13 +102,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       );
       workspaceAuthClient.auth.onAuthStateChange((_event, session) => {
-        setWorkspaceAccountLinks(Boolean(session?.user));
+        window.setTimeout(() => {
+          void updateWorkspaceAccount(session, workspaceAuthClient);
+        }, 0);
       });
       (async () => {
         try {
           const { data, error } = await workspaceAuthClient.auth.getSession();
           if (error) throw error;
-          setWorkspaceAccountLinks(Boolean(data.session?.user));
+          await updateWorkspaceAccount(data.session, workspaceAuthClient);
         } catch (error) {
           console.error('Could not check Workspace sign-in status on the main site.', error);
         }

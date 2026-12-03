@@ -542,6 +542,30 @@ body.locked {
   flex-wrap: wrap;
 }
 
+.workspace-account-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  max-width: 230px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.workspace-account-role {
+  color: var(--accent-hover);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.workspace-account-email {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
 .primary-nav-btn {
   display: inline-flex;
   align-items: center;
@@ -1931,6 +1955,41 @@ body.locked {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.founder-meeting-module {
+  margin-bottom: 20px;
+}
+
+.founder-meeting-form {
+  max-width: 850px;
+  margin-bottom: 18px;
+}
+
+.meeting-list-heading {
+  margin: 18px 0 10px;
+  font-size: 0.96rem;
+}
+
+.meeting-admin-panel {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--card-border);
+}
+
+.meeting-request-message {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.meeting-request-actions button:disabled,
+.meeting-join-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  transform: none;
 }
 
 .workspace-calls-module {

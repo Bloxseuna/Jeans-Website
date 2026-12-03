@@ -82,7 +82,7 @@ exports.handler = async (event) => {
       ),
       fetch(
         queryFor('workspace_rooms', {
-          select: 'id,title,room_type',
+          select: 'id,title,room_type,scheduled_at',
           id: `eq.${roomId}`
         }),
         { headers: supabaseHeaders }
@@ -104,6 +104,14 @@ exports.handler = async (event) => {
     const room = rooms[0];
     if (!profile || !room) {
       return jsonResponse(404, { error: 'The room or Workspace profile no longer exists.' });
+    }
+    if (
+      room.scheduled_at &&
+      Date.parse(room.scheduled_at) > Date.now() + 5 * 60 * 1000
+    ) {
+      return jsonResponse(403, {
+        error: 'This scheduled meeting can be joined five minutes before its start time.'
+      });
     }
 
     const token = new AccessToken(liveKitApiKey, liveKitApiSecret, {

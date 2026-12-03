@@ -84,14 +84,20 @@ document.addEventListener('DOMContentLoaded', () => {
       heading.textContent = room.title;
       const meta = document.createElement('p');
       meta.className = 'call-room-meta';
-      meta.textContent = `${room.room_type === 'class' ? 'Class' : 'Meeting'} · Created ${new Date(room.created_at).toLocaleString()}`;
+      const scheduledStart = room.scheduled_at ? new Date(room.scheduled_at) : null;
+      meta.textContent = scheduledStart
+        ? `Meeting · Scheduled ${scheduledStart.toLocaleString()}`
+        : `${room.room_type === 'class' ? 'Class' : 'Meeting'} · Created ${new Date(room.created_at).toLocaleString()}`;
 
       const actions = document.createElement('div');
       actions.className = 'call-room-actions';
       const joinButton = document.createElement('button');
-      joinButton.className = 'primary-nav-btn';
+      joinButton.className = 'primary-nav-btn meeting-join-button';
       joinButton.type = 'button';
-      joinButton.textContent = 'Join room';
+      const canJoinScheduledRoom =
+        !scheduledStart || Date.now() >= scheduledStart.getTime() - 5 * 60 * 1000;
+      joinButton.disabled = !canJoinScheduledRoom;
+      joinButton.textContent = canJoinScheduledRoom ? 'Join room' : 'Join opens 5 minutes before';
       joinButton.addEventListener('click', () => joinRoom(room));
       actions.append(joinButton);
 
@@ -124,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setStatus(roomStatus, 'Loading available rooms…');
     const { data, error } = await client
       .from('workspace_rooms')
-      .select('id, title, room_type, created_by, created_at')
+      .select('id, title, room_type, created_by, created_at, scheduled_at')
       .order('created_at', { ascending: false });
     loadingRooms = false;
 
@@ -487,6 +493,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   context.profileChanged = refreshRoomPermissions;
-  window.JSI_WORKSPACE_CALLS = { loadRooms, leaveRoom, refreshRoomPermissions };
+  window.JSI_WORKSPACE_CALLS = { loadRooms, leaveRoom, joinRoom, refreshRoomPermissions };
   refreshRoomPermissions();
 });

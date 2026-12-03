@@ -1124,6 +1124,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
     loadWorkspaceNotes();
     window.JSI_WORKSPACE_CALLS?.loadRooms();
+    window.JSI_WORKSPACE_SCHEDULING?.refresh();
   };
 
   if (dashViewQrBtn) {
@@ -1218,6 +1219,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadWorkspaceTasks();
     window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
     window.JSI_WORKSPACE_CALLS?.loadRooms();
+    window.JSI_WORKSPACE_SCHEDULING?.refresh();
   };
 
   if (adminStartCamBtn) {
@@ -1278,6 +1280,7 @@ document.addEventListener('DOMContentLoaded', () => {
       loadWorkspaceTasks();
       window.JSI_WORKSPACE_CALLS?.refreshRoomPermissions();
       window.JSI_WORKSPACE_CALLS?.loadRooms();
+      window.JSI_WORKSPACE_SCHEDULING?.refresh();
       if (error) {
         showBanner(
           `Admin Studio is locked in this browser, but server-side verification could not be revoked and will expire within five minutes: ${error.message}`,
@@ -1488,6 +1491,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.JSI_WORKSPACE_CONTEXT.profileChanged?.(null);
       qrVerifiedForSession = false;
       adminQrUnlocked = false;
+      window.JSI_WORKSPACE_SCHEDULING?.refresh();
       adminStudio.classList.add('hidden');
       logoutBtn.classList.add('hidden');
       hideAllSteps();

@@ -68,10 +68,6 @@
   <main id="site-wrapper" class="site-wrapper">
     <!-- Entry Screen -->
     <section id="entry-view" class="entry-view">
-      <nav class="entry-account-actions" aria-label="Workspace account">
-        <a data-workspace-login-link href="workspace.html?mode=login">Sign In</a>
-        <a data-workspace-signup-link href="workspace.html?mode=signup">Create Account</a>
-      </nav>
       <div class="center-card">
         <button
           id="continue-btn"
@@ -115,6 +111,10 @@
             >
               Create Account
             </a>
+            <div id="workspace-account-summary" class="workspace-account-summary hidden" aria-live="polite">
+              <span id="workspace-account-role" class="workspace-account-role"></span>
+              <span id="workspace-account-email" class="workspace-account-email"></span>
+            </div>
             <a
               href="team.html"
               class="secondary-btn has-tooltip"
