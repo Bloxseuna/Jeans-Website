@@ -60,6 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
       '--accent-soft',
       `rgba(${channels.join(', ')}, ${isDark ? 0.18 : 0.12})`
     );
+    root.style.setProperty(
+      '--cube-face',
+      `rgba(${channels.join(', ')}, ${isDark ? 0.08 : 0.06})`
+    );
+    root.style.setProperty(
+      '--cube-edge',
+      `rgba(${channels.join(', ')}, ${isDark ? 0.22 : 0.2})`
+    );
     if (themeAccentInput) themeAccentInput.value = color;
     if (persist) localStorage.setItem(ACCENT_KEY, color);
   };

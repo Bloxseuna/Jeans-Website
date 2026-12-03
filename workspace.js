@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const getDisplayRole = (profile) => {
     if (profile.role === 'Management') {
       const email = String(profile.email).toLowerCase();
-      if (email === 'bloxseuna@gmail.com') return 'Technical Chairperson';
+      if (email === 'bloxseuna@gmail.com') return 'Systems Chief';
       if (email === 'jean.dommisse@gmail.com') return 'Founder';
       return 'Management';
     }
