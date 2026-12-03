@@ -846,6 +846,14 @@ body.locked {
   overflow: hidden;
 }
 
+.qr-camera-preview {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #000;
+}
+
 .ws-dashboard-bar {
   display: flex;
   align-items: center;

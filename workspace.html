@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Supabase JS v2 + QR Generator + QR Camera/File Scanner -->
+  <!-- Supabase JS v2 + QR generator and decoder -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
 <body>
   <canvas id="cube-canvas"></canvas>
@@ -168,6 +168,7 @@
           <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost QR Pass</button>
         </div>
 
+        <p id="login-qr-status" class="ws-sub" role="status" aria-live="polite">Camera scanning checks for a QR code once per second.</p>
         <div id="qr-reader" class="qr-reader-box"></div>
       </section>
 

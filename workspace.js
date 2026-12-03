@@ -62,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const adminStartCamBtn = document.getElementById('admin-start-cam-btn');
   const adminQrFileInput = document.getElementById('admin-qr-file-input');
   const adminQrStatus = document.getElementById('admin-qr-status');
+  const loginQrStatus = document.getElementById('login-qr-status');
 
   let currentProfile = null;
   let qrVerifiedForSession = false;
@@ -152,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  if (!window.QRCode || !window.Html5Qrcode) {
+  if (!window.QRCode || !window.jsQR) {
     showBanner('QR tools failed to load. Check your internet connection and reload.', true);
     disableAuthForms();
     return;
@@ -395,9 +396,110 @@ document.addEventListener('DOMContentLoaded', () => {
     return !isAdminCheck || currentProfile.role === 'Management';
   };
 
-  const getQrBox = (viewfinderWidth, viewfinderHeight) => {
-    const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.85);
-    return { width: size, height: size };
+  const startCameraQrScanner = async (containerId, onDecoded, onSearching) => {
+    const container = document.getElementById(containerId);
+    if (!container) throw new Error('QR camera preview is unavailable.');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Camera access requires a supported browser on HTTPS.');
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+      audio: false,
+    });
+    const video = document.createElement('video');
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+    video.className = 'qr-camera-preview';
+    video.srcObject = stream;
+
+    try {
+      container.replaceChildren(video);
+      await video.play();
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Could not initialize the QR camera scanner.');
+
+      let stopped = false;
+      let callbackPending = false;
+      let lastPayload = null;
+      const scanFrame = async () => {
+        if (stopped || callbackPending || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = window.jsQR(frame.data, frame.width, frame.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (!result) {
+          lastPayload = null;
+          onSearching();
+          return;
+        }
+        if (result.data === lastPayload) return;
+        lastPayload = result.data;
+        callbackPending = true;
+        try {
+          await onDecoded(result.data);
+        } finally {
+          callbackPending = false;
+        }
+      };
+
+      const intervalId = window.setInterval(() => {
+        scanFrame().catch((error) => {
+          onSearching(`Camera scan failed: ${error.message}`);
+        });
+      }, 1000);
+      scanFrame().catch((error) => {
+        onSearching(`Camera scan failed: ${error.message}`);
+      });
+
+      return {
+        async stop() {
+          if (stopped) return;
+          stopped = true;
+          window.clearInterval(intervalId);
+          stream.getTracks().forEach((track) => track.stop());
+          video.srcObject = null;
+        },
+        clear() {
+          container.replaceChildren();
+        },
+      };
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      container.replaceChildren();
+      throw error;
+    }
+  };
+
+  const scanQrImage = async (file) => {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Could not prepare the uploaded image.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+      const result = window.jsQR(frame.data, frame.width, frame.height, {
+        inversionAttempts: 'attemptBoth',
+      });
+      if (!result) throw new Error('No readable QR code was found in the image.');
+      return result.data;
+    } finally {
+      bitmap.close();
+    }
   };
 
   // Login QR Camera & File Scanning
@@ -405,19 +507,25 @@ document.addEventListener('DOMContentLoaded', () => {
     startCameraBtn.addEventListener('click', async () => {
       hideBanner();
       await stopAnyScanners();
-      loginScanner = new Html5Qrcode('qr-reader');
+      if (loginQrStatus) loginQrStatus.textContent = 'Camera started. Checking for a QR code every second.';
       try {
-        await loginScanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: getQrBox },
+        loginScanner = await startCameraQrScanner(
+          'qr-reader',
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, false)) {
+              if (loginQrStatus) loginQrStatus.textContent = 'QR verified.';
               await stopAnyScanners();
               qrVerifiedForSession = true;
               showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
               openDashboard();
             } else {
+              if (loginQrStatus) loginQrStatus.textContent = 'QR detected, but it does not match this account.';
               showBanner('Scanned QR code does not match this account.', true);
+            }
+          },
+          (message) => {
+            if (loginQrStatus) {
+              loginQrStatus.textContent = message || 'Searching for a QR code (checks once per second)...';
             }
           }
         );
@@ -438,10 +546,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!file) return;
       hideBanner();
       await stopAnyScanners();
-      const fileScanner = new Html5Qrcode('qr-reader');
       try {
-        const decodedText = await fileScanner.scanFile(file, true);
-        fileScanner.clear();
+        const decodedText = await scanQrImage(file);
         if (await verifyQrPayload(decodedText, false)) {
           qrVerifiedForSession = true;
           showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
@@ -624,11 +730,9 @@ document.addEventListener('DOMContentLoaded', () => {
     adminStartCamBtn.addEventListener('click', async () => {
       await stopAnyScanners();
       if (adminQrStatus) adminQrStatus.textContent = 'Camera started. Hold the QR pass steady inside the frame.';
-      adminScanner = new Html5Qrcode('admin-qr-reader');
       try {
-        await adminScanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: getQrBox },
+        adminScanner = await startCameraQrScanner(
+          'admin-qr-reader',
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, true)) {
               await unlockAdminPortal();
@@ -636,6 +740,11 @@ document.addEventListener('DOMContentLoaded', () => {
               if (adminQrStatus) {
                 adminQrStatus.textContent = 'QR detected, but it does not match this signed-in Management account.';
               }
+            }
+          },
+          (message) => {
+            if (adminQrStatus) {
+              adminQrStatus.textContent = message || 'Searching for a QR code (checks once per second)...';
             }
           }
         );
@@ -651,10 +760,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const file = e.target.files?.[0];
       if (!file) return;
       await stopAnyScanners();
-      const scanner = new Html5Qrcode('admin-qr-reader');
       try {
-        const decodedText = await scanner.scanFile(file, true);
-        scanner.clear();
+        const decodedText = await scanQrImage(file);
         if (await verifyQrPayload(decodedText, true)) {
           await unlockAdminPortal();
         } else {
