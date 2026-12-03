@@ -18,6 +18,8 @@ Create a LiveKit Cloud project and set these variables under the Netlify site's 
 
 In Netlify, open the site, go to **Site configuration → Environment variables**, and add each variable above. The Supabase URL and publishable key are already in `config.js`; copy those values into Netlify. Get the three LiveKit values from your LiveKit Cloud project. Do not add a Supabase service-role key.
 
+Netlify's secret scanner omits only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, because these values are public and are also used by browser code. Secret scanning remains enabled for other values, including the LiveKit API key and secret.
+
 After saving, trigger a new deploy so the function receives the variables. If the Workspace still says the variables are missing, check that they are configured for the correct Netlify site and deploy context.
 
 For local development, install dependencies and use `npx netlify dev`; a plain static preview does not run the token function. Put the same variables in an ignored local `.env` file and do not commit it.
