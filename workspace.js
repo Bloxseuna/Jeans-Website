@@ -82,6 +82,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (banner) banner.classList.add('hidden');
   };
 
+  const setQrStatus = (element, state, message) => {
+    if (!element) return;
+    element.dataset.state = state;
+    element.textContent = message;
+  };
+
   const generateQrToken = () => {
     const bytes = new Uint8Array(18);
     crypto.getRandomValues(bytes);
@@ -396,13 +402,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return !isAdminCheck || currentProfile.role === 'Management';
   };
 
-  const startCameraQrScanner = async (containerId, onDecoded, onSearching) => {
+  const startCameraQrScanner = async (containerId, onDecoded, onStatus) => {
     const container = document.getElementById(containerId);
     if (!container) throw new Error('QR camera preview is unavailable.');
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Camera access requires a supported browser on HTTPS.');
     }
 
+    onStatus('starting', 'Requesting camera permission…');
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: 'environment' },
@@ -419,11 +426,20 @@ document.addEventListener('DOMContentLoaded', () => {
     video.srcObject = stream;
 
     try {
-      container.replaceChildren(video);
+      const guide = document.createElement('div');
+      guide.className = 'qr-scan-guide';
+      guide.textContent = 'Center the QR code inside the frame';
+      guide.setAttribute('aria-hidden', 'true');
+      const frameGuide = document.createElement('div');
+      frameGuide.className = 'qr-scan-frame';
+      frameGuide.setAttribute('aria-hidden', 'true');
+      container.classList.add('is-scanning');
+      container.replaceChildren(video, frameGuide, guide);
       await video.play();
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d', { willReadFrequently: true });
       if (!context) throw new Error('Could not initialize the QR camera scanner.');
+      onStatus('searching', 'Camera ready. Center the QR code in the frame; scanning every second.');
 
       let stopped = false;
       let callbackPending = false;
@@ -439,12 +455,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         if (!result) {
           lastPayload = null;
-          onSearching();
+          onStatus('searching', 'Camera ready. No QR code seen yet; center it in the frame.');
           return;
         }
         if (result.data === lastPayload) return;
         lastPayload = result.data;
         callbackPending = true;
+        onStatus('detected', 'QR code seen. Checking whether it matches this account…');
         try {
           await onDecoded(result.data);
         } finally {
@@ -454,11 +471,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const intervalId = window.setInterval(() => {
         scanFrame().catch((error) => {
-          onSearching(`Camera scan failed: ${error.message}`);
+          onStatus('error', `Camera scan failed: ${error.message}`);
         });
       }, 1000);
       scanFrame().catch((error) => {
-        onSearching(`Camera scan failed: ${error.message}`);
+        onStatus('error', `Camera scan failed: ${error.message}`);
       });
 
       return {
@@ -471,12 +488,14 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         clear() {
           container.replaceChildren();
+          container.classList.remove('is-scanning');
         },
       };
     } catch (error) {
       stream.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
       container.replaceChildren();
+      container.classList.remove('is-scanning');
       throw error;
     }
   };
@@ -507,37 +526,37 @@ document.addEventListener('DOMContentLoaded', () => {
     startCameraBtn.addEventListener('click', async () => {
       hideBanner();
       await stopAnyScanners();
-      if (loginQrStatus) loginQrStatus.textContent = 'Camera started. Checking for a QR code every second.';
+      setQrStatus(loginQrStatus, 'starting', 'Starting the camera…');
       try {
         loginScanner = await startCameraQrScanner(
           'qr-reader',
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, false)) {
-              if (loginQrStatus) loginQrStatus.textContent = 'QR verified.';
+              setQrStatus(loginQrStatus, 'verified', 'QR matched your account. Opening the workspace…');
               await stopAnyScanners();
               qrVerifiedForSession = true;
               showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
               openDashboard();
             } else {
-              if (loginQrStatus) loginQrStatus.textContent = 'QR detected, but it does not match this account.';
+              setQrStatus(loginQrStatus, 'mismatch', 'QR seen, but it does not match this signed-in account.');
               showBanner('Scanned QR code does not match this account.', true);
             }
           },
-          (message) => {
-            if (loginQrStatus) {
-              loginQrStatus.textContent = message || 'Searching for a QR code (checks once per second)...';
-            }
-          }
+          (state, message) => setQrStatus(loginQrStatus, state, message)
         );
         stopCameraBtn.classList.remove('hidden');
       } catch (error) {
+        setQrStatus(loginQrStatus, 'error', `Camera unavailable: ${error.message}`);
         showBanner(`Camera unavailable or permission denied. You can scan an image instead. ${error.message}`, true);
       }
     });
   }
 
   if (stopCameraBtn) {
-    stopCameraBtn.addEventListener('click', stopAnyScanners);
+    stopCameraBtn.addEventListener('click', async () => {
+      await stopAnyScanners();
+      setQrStatus(loginQrStatus, 'idle', 'Camera stopped. Select “Scan With Camera” to try again.');
+    });
   }
 
   if (qrFileInput) {
@@ -546,16 +565,20 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!file) return;
       hideBanner();
       await stopAnyScanners();
+      setQrStatus(loginQrStatus, 'starting', 'Reading the selected QR image…');
       try {
         const decodedText = await scanQrImage(file);
         if (await verifyQrPayload(decodedText, false)) {
+          setQrStatus(loginQrStatus, 'verified', 'QR matched your account. Opening the workspace…');
           qrVerifiedForSession = true;
           showBanner(`QR Verified! Logged in as ${currentProfile.role}.`);
           openDashboard();
         } else {
+          setQrStatus(loginQrStatus, 'mismatch', 'QR code read, but it does not match this signed-in account.');
           showBanner('Uploaded QR image does not match this account.', true);
         }
       } catch (error) {
+        setQrStatus(loginQrStatus, 'error', `Could not read QR image: ${error.message}`);
         showBanner(`Could not read a valid QR code from that image. ${error.message}`, true);
       } finally {
         qrFileInput.value = '';
@@ -705,7 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Management Admin Portal QR Gate
   if (openAdminGateBtn) {
     openAdminGateBtn.addEventListener('click', () => {
-      if (adminQrStatus) adminQrStatus.textContent = 'Start the camera or upload a QR image.';
+      setQrStatus(adminQrStatus, 'idle', 'Camera is off. Start the camera or upload a QR image.');
       if (adminQrModal) adminQrModal.classList.remove('hidden');
     });
   }
@@ -729,27 +752,22 @@ document.addEventListener('DOMContentLoaded', () => {
   if (adminStartCamBtn) {
     adminStartCamBtn.addEventListener('click', async () => {
       await stopAnyScanners();
-      if (adminQrStatus) adminQrStatus.textContent = 'Camera started. Hold the QR pass steady inside the frame.';
+      setQrStatus(adminQrStatus, 'starting', 'Starting the camera…');
       try {
         adminScanner = await startCameraQrScanner(
           'admin-qr-reader',
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, true)) {
+              setQrStatus(adminQrStatus, 'verified', 'Management QR matched. Opening the Admin Portal…');
               await unlockAdminPortal();
             } else {
-              if (adminQrStatus) {
-                adminQrStatus.textContent = 'QR detected, but it does not match this signed-in Management account.';
-              }
+              setQrStatus(adminQrStatus, 'mismatch', 'QR seen, but it does not match this signed-in Management account.');
             }
           },
-          (message) => {
-            if (adminQrStatus) {
-              adminQrStatus.textContent = message || 'Searching for a QR code (checks once per second)...';
-            }
-          }
+          (state, message) => setQrStatus(adminQrStatus, state, message)
         );
       } catch (error) {
-        if (adminQrStatus) adminQrStatus.textContent = `Camera unavailable: ${error.message}`;
+        setQrStatus(adminQrStatus, 'error', `Camera unavailable: ${error.message}`);
         showBanner(`Camera unavailable. Upload your Management QR image instead. ${error.message}`, true);
       }
     });
@@ -760,17 +778,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const file = e.target.files?.[0];
       if (!file) return;
       await stopAnyScanners();
+      setQrStatus(adminQrStatus, 'starting', 'Reading the selected QR image…');
       try {
         const decodedText = await scanQrImage(file);
         if (await verifyQrPayload(decodedText, true)) {
+          setQrStatus(adminQrStatus, 'verified', 'Management QR matched. Opening the Admin Portal…');
           await unlockAdminPortal();
         } else {
-          if (adminQrStatus) {
-            adminQrStatus.textContent = 'QR detected, but it does not match this signed-in Management account.';
-          }
+          setQrStatus(adminQrStatus, 'mismatch', 'QR code read, but it does not match this signed-in Management account.');
         }
       } catch (error) {
-        if (adminQrStatus) adminQrStatus.textContent = `Could not read QR image: ${error.message}`;
+        setQrStatus(adminQrStatus, 'error', `Could not read QR image: ${error.message}`);
         showBanner(`Could not verify QR code from image. ${error.message}`, true);
       } finally {
         adminQrFileInput.value = '';

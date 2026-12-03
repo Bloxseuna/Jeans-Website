@@ -168,7 +168,7 @@
           <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost QR Pass</button>
         </div>
 
-        <p id="login-qr-status" class="ws-sub" role="status" aria-live="polite">Camera scanning checks for a QR code once per second.</p>
+        <p id="login-qr-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Select “Scan With Camera” to begin.</p>
         <div id="qr-reader" class="qr-reader-box"></div>
       </section>
 
@@ -287,7 +287,7 @@
             <input id="admin-qr-file-input" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
-        <p id="admin-qr-status" class="ws-sub" role="status" aria-live="polite">Start the camera or upload a QR image.</p>
+        <p id="admin-qr-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Start the camera or upload a QR image.</p>
         <div id="admin-qr-reader" class="qr-reader-box"></div>
       </div>
     </div>
