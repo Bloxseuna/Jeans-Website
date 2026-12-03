@@ -14,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
     yearEl.textContent = new Date().getFullYear();
   }
 
-  // Clean up the 3-second logo spin overlay after completion
   if (introStage) {
     setTimeout(() => {
       introStage.classList.add('hidden');
@@ -41,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Staggered Slide-Up Observer for Academic & Our Team sections
+  // Staggered Slide-Up Observer
   const revealElements = document.querySelectorAll('.reveal-up');
   const revealObserver = new IntersectionObserver(
     (entries) => {
@@ -52,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     },
-    { threshold: 0.12 }
+    { threshold: 0.1 }
   );
 
   const triggerSlideUps = () => {
@@ -63,7 +62,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
+  // Run slide-ups automatically on standalone pages like team.html
+  if (!entryView) {
+    requestAnimationFrame(triggerSlideUps);
+  }
+
   const showAcademicPage = () => {
+    if (!entryView || !academicView) return;
     entryView.classList.add('hidden');
     academicView.classList.remove('hidden');
     document.body.classList.remove('locked');
@@ -72,6 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const showEntryPage = () => {
+    if (!entryView || !academicView) return;
     academicView.classList.add('hidden');
     entryView.classList.remove('hidden');
     document.body.classList.add('locked');
