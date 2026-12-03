@@ -20,6 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 3200);
   }
 
+  // Persistent Dark / Light Theme Across Tab Reloads
+  const THEME_KEY = 'jsi_theme';
+
   const syncThemeIcons = (theme) => {
     const isLight = theme === 'light';
     if (sunIcon) sunIcon.classList.toggle('hidden', isLight);
@@ -28,18 +31,62 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const applyTheme = (theme) => {
     root.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_KEY, theme);
     syncThemeIcons(theme);
   };
 
-  applyTheme(root.getAttribute('data-theme') || 'dark');
+  const initialTheme = localStorage.getItem(THEME_KEY) || root.getAttribute('data-theme') || 'dark';
+  applyTheme(initialTheme);
 
   if (themeToggle) {
     themeToggle.addEventListener('click', () => {
-      const current = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-      applyTheme(current);
+      const nextTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(nextTheme);
     });
   }
 
+  // Custom UI Update Detector (checks version.json without browser popups)
+  const updateToast = document.getElementById('update-toast');
+  const updateToastText = document.getElementById('update-toast-text');
+  const reloadUpdateBtn = document.getElementById('reload-update-btn');
+  const dismissUpdateBtn = document.getElementById('dismiss-update-btn');
+  const currentVersion = (window.JSI_CONFIG && window.JSI_CONFIG.APP_VERSION) || '2.0.0';
+  let updateDismissed = false;
+
+  const checkForSiteUpdate = async () => {
+    if (updateDismissed || !updateToast) return;
+    try {
+      const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.version && data.version !== currentVersion) {
+        if (updateToastText) {
+          updateToastText.textContent = `Version ${data.version} is live${data.notes ? `: ${data.notes}` : '.'}`;
+        }
+        updateToast.classList.remove('hidden');
+      }
+    } catch (_) {
+      // Offline or local file preview
+    }
+  };
+
+  if (reloadUpdateBtn) {
+    reloadUpdateBtn.addEventListener('click', () => {
+      window.location.reload();
+    });
+  }
+
+  if (dismissUpdateBtn) {
+    dismissUpdateBtn.addEventListener('click', () => {
+      updateDismissed = true;
+      if (updateToast) updateToast.classList.add('hidden');
+    });
+  }
+
+  setTimeout(checkForSiteUpdate, 3000);
+  setInterval(checkForSiteUpdate, 45000);
+
+  // Staggered Slide-Up Observer
   const revealElements = document.querySelectorAll('.reveal-up');
   const revealObserver = new IntersectionObserver(
     (entries) => {
@@ -85,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (continueBtn) continueBtn.addEventListener('click', showAcademicPage);
   if (backBtn) backBtn.addEventListener('click', showEntryPage);
 
+  // Flip Cards for Management & Tutors
   const flipCards = document.querySelectorAll('.flip-card');
   flipCards.forEach((card) => {
     card.addEventListener('click', () => {
@@ -99,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Terms and Conditions Modal
   const termsModal = document.getElementById('terms-modal');
   const openTermsBtn = document.getElementById('open-terms-btn');
   const openTermsBottomBtn = document.getElementById('open-terms-bottom-btn');
@@ -122,6 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ASMR Floating Cubes Canvas
   const canvas = document.getElementById('cube-canvas');
   if (!canvas) return;
 

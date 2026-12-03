@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workspace Portal | Jean Strategic Insights</title>
+  <script>
+    (function () {
+      const saved = localStorage.getItem('jsi_theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Supabase JS v2 + QR Generator + QR Camera/File Scanner -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <canvas id="cube-canvas"></canvas>
+
+  <!-- Top-Right Sun / Moon Theme Toggle -->
+  <button
+    id="theme-toggle"
+    class="theme-toggle has-tooltip"
+    type="button"
+    data-tooltip="Switches between dark and light mode"
+    aria-label="Toggle dark or light mode"
+  >
+    <svg id="sun-icon" class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2"></path>
+      <path d="M12 20v2"></path>
+      <path d="m4.93 4.93 1.41 1.41"></path>
+      <path d="m17.66 17.66 1.41 1.41"></path>
+      <path d="M2 12h2"></path>
+      <path d="M20 12h2"></path>
+      <path d="m6.34 17.66-1.41 1.41"></path>
+      <path d="m19.07 4.93-1.41 1.41"></path>
+    </svg>
+    <svg id="moon-icon" class="theme-icon hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+    </svg>
+  </button>
+
+  <main class="team-page-wrapper">
+    <div class="academic-container">
+      <header class="academic-header reveal-up">
+        <div class="academic-brand">
+          <div class="logo-box logo-box-sm" aria-label="Jean Strategic Insights Logo">
+            <img src="Jean Strategic Insights Gold Logo.png" alt="Jean Strategic Insights Logo" />
+          </div>
+          <div>
+            <span class="academic-kicker">JEAN STRATEGIC INSIGHTS</span>
+            <h2>Workspace Portal</h2>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <a href="team.html" class="secondary-btn has-tooltip" data-tooltip="Shows you our team">Our Team</a>
+          <a href="index.html" class="secondary-btn has-tooltip" data-tooltip="Goes back to the main site">Main Site</a>
+          <button id="ws-logout-btn" class="secondary-btn hidden has-tooltip" type="button" data-tooltip="Signs out of your workspace session">
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      <!-- Custom Status Banner (replaces browser alerts) -->
+      <div id="ws-banner" class="ws-banner hidden" role="status"></div>
+
+      <!-- STEP 1: Email & Password Account Creation / Sign In -->
+      <section id="auth-step" class="ws-panel reveal-up">
+        <div class="ws-tabs">
+          <button id="tab-login" class="ws-tab active" type="button">Sign In</button>
+          <button id="tab-signup" class="ws-tab" type="button">Create Account</button>
+        </div>
+
+        <form id="login-form" class="ws-form">
+          <h3>Workspace Sign In</h3>
+          <p class="ws-sub">Sign in with your email and password, then scan your Workspace QR pass as an additional access check. It does not verify email ownership.</p>
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <input id="login-email" type="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" required minlength="6" placeholder="Enter your password" />
+          </div>
+          <button type="submit" class="primary-nav-btn btn-full">Continue to QR Verification</button>
+        </form>
+
+        <form id="signup-form" class="ws-form hidden">
+          <h3>Create Workspace Account</h3>
+          <p class="ws-sub">Register your account. Next, you will link a one-time phone number to receive your custom QR Pass.</p>
+          <div class="form-group">
+            <label for="signup-name">Full Name</label>
+            <input id="signup-name" type="text" required placeholder="Enter your name" />
+          </div>
+          <div class="form-group">
+            <label for="signup-email">Email Address</label>
+            <input id="signup-email" type="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="signup-password">Create Password (min 6 characters)</label>
+            <input id="signup-password" type="password" required minlength="6" placeholder="Choose a strong password" />
+          </div>
+          <button type="submit" class="primary-nav-btn btn-full">Create Account</button>
+        </form>
+      </section>
+
+      <!-- STEP 2: One-Time Phone Number & Custom QR Pass Issuance -->
+      <section id="phone-step" class="ws-panel hidden reveal-up">
+        <span class="pill">One-Time Setup</span>
+        <h3>Link Your Phone &amp; Receive Your Workspace QR Code</h3>
+        <p class="ws-sub">
+          Enter your phone number once to bind it to your account and create your personal Workspace QR pass. Keep the pass private.
+        </p>
+
+        <form id="phone-form" class="ws-form">
+          <div class="form-group">
+            <label for="user-phone">Phone Number (with country code)</label>
+            <input id="user-phone" type="tel" required placeholder="+27 82 000 0000" />
+          </div>
+          <button type="submit" class="primary-nav-btn btn-full">Create My Workspace QR Pass</button>
+        </form>
+      </section>
+
+      <!-- STEP 2B: Issued QR Pass Display (Save / Send to Phone / Proceed to Scan) -->
+      <section id="qr-issued-step" class="ws-panel hidden reveal-up">
+        <span class="pill">Custom Workspace Pass Ready</span>
+        <h3>Save or Send Your QR Code to Your Phone</h3>
+        <p class="ws-sub">
+          Assigned Role: <strong id="issued-role-label">Member</strong> &bull; Linked Phone: <strong id="issued-phone-label"></strong>
+        </p>
+
+        <div class="qr-card-showcase">
+          <div id="qrcode-output" class="qrcode-frame"></div>
+          <div class="qr-actions-col">
+            <button id="download-qr-btn" class="primary-nav-btn" type="button">Download QR Image</button>
+            <a id="sms-qr-link" href="#" class="secondary-btn" target="_blank" rel="noopener">Send Pass Link to Phone (SMS)</a>
+            <button id="proceed-scan-btn" class="secondary-btn" type="button">Proceed to QR Login Scanner</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: QR Code Login Gate (Scan from Phone Camera or Upload QR Image) -->
+      <section id="qr-gate-step" class="ws-panel hidden reveal-up">
+        <span class="pill">Workspace QR Check</span>
+        <h3>Scan Your Custom Workspace QR Code</h3>
+        <p class="ws-sub">
+          Hold your saved QR code up to your camera or upload the QR image. Camera scanning requires a secure HTTPS connection and your permission.
+        </p>
+
+        <div class="qr-scanner-controls">
+          <button id="start-camera-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
+          <button id="stop-camera-btn" class="secondary-btn hidden" type="button">Stop Camera</button>
+          <label class="secondary-btn file-upload-label">
+            Scan QR Image File
+            <input id="qr-file-input" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="show-my-qr-btn" class="secondary-btn" type="button">View My QR Pass</button>
+          <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost QR Pass</button>
+        </div>
+
+        <div id="qr-reader" class="qr-reader-box"></div>
+      </section>
+
+      <!-- STEP 4: Authenticated Workspace Dashboard (Tasks, Info, Notes, Announcements + Admin Portal) -->
+      <section id="dashboard-step" class="hidden">
+        <div class="ws-dashboard-bar reveal-up">
+          <div>
+            <span class="pill" id="dash-role-pill">Role: Member</span>
+            <h3 id="dash-welcome">Welcome to your Workspace</h3>
+            <p class="ws-sub" id="dash-meta"></p>
+          </div>
+          <div class="header-actions">
+            <button id="dash-view-qr-btn" class="secondary-btn has-tooltip" type="button" data-tooltip="Displays your custom Workspace QR Code">
+              My QR Pass
+            </button>
+            <button
+              id="open-admin-gate-btn"
+              class="primary-nav-btn hidden has-tooltip"
+              type="button"
+              data-tooltip="Requires QR verification to open Management Admin Studio"
+            >
+              Admin Portal (QR Required)
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Tabs -->
+        <div class="ws-filter-bar reveal-up">
+          <button class="filter-chip active" data-filter="ALL" type="button">All Feed</button>
+          <button class="filter-chip" data-filter="Announcement" type="button">Announcements</button>
+          <button class="filter-chip" data-filter="Task" type="button">Tasks</button>
+          <button class="filter-chip" data-filter="Info" type="button">Info</button>
+          <button class="filter-chip" data-filter="Note" type="button">Notes</button>
+        </div>
+
+        <!-- Supabase row-level policies enforce management authorization for writes. -->
+        <div id="admin-studio" class="ws-panel admin-studio hidden">
+          <div class="admin-studio-header">
+            <div>
+              <span class="pill">QR Verified &bull; Management Access</span>
+              <h3>Management Admin Portal</h3>
+            </div>
+            <button id="lock-admin-btn" class="secondary-btn" type="button">Lock Admin Portal</button>
+          </div>
+
+          <form id="admin-post-form" class="ws-form">
+            <div class="admin-row">
+              <div class="form-group">
+                <label for="post-category">Post Type</label>
+                <select id="post-category" required>
+                  <option value="Announcement">Announcement</option>
+                  <option value="Task">Task</option>
+                  <option value="Info">Info</option>
+                  <option value="Note">Note</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="post-title">Title</label>
+                <input id="post-title" type="text" required placeholder="Enter headline..." />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="post-body">Details</label>
+              <textarea id="post-body" rows="3" required placeholder="Write announcement, task instructions, info, or notes..."></textarea>
+            </div>
+            <button type="submit" class="primary-nav-btn">Publish to Workspace</button>
+          </form>
+        </div>
+
+        <!-- Workspace Feed Grid -->
+        <div id="workspace-feed" class="tutoring-grid"></div>
+      </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="footer-top">
+        <div class="footer-col">
+          <h4>Jean Strategic Insights</h4>
+          <p>Academic tutoring and structured learning support.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Our Team &amp; Navigation</h4>
+          <a href="index.html">Main Site</a>
+          <a href="team.html">Our Team</a>
+          <a href="workspace.html">Workspace Portal</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>Legal &amp; Terms</h4>
+          <button id="open-terms-btn" class="footer-link-btn" type="button">Terms and Conditions</button>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <button id="open-terms-bottom-btn" class="footer-bottom-link" type="button">Terms and Conditions</button>
+        <p>&copy; <span id="year"></span> Jean Strategic Insights. All rights reserved.</p>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Admin QR Re-Verification Modal -->
+  <div id="admin-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-qr-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="admin-qr-title">Verify Management QR Code</h3>
+        <button id="close-admin-qr-btn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Scan or upload your Management QR Code to reveal the publishing form. Supabase verifies Management permissions when a post is submitted.</p>
+        <div class="qr-scanner-controls">
+          <button id="admin-start-cam-btn" class="primary-nav-btn" type="button">Scan With Camera</button>
+          <label class="secondary-btn file-upload-label">
+            Upload QR Image
+            <input id="admin-qr-file-input" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+        <div id="admin-qr-reader" class="qr-reader-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Terms and Conditions Modal -->
+  <div id="terms-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="terms-title">Terms and Conditions</h3>
+        <button id="close-terms-btn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>1. Scope of Services:</strong> Jean Strategic Insights provides academic tutoring and educational support intended to supplement regular coursework and independent study.</p>
+        <p><strong>2. Sessions &amp; Scheduling:</strong> Tutoring sessions are arranged by mutual agreement. Please provide advance notice if a scheduled session needs to be rescheduled.</p>
+        <p><strong>3. Technical &amp; Site Use:</strong> Website design, code, and technical systems are maintained by our technical team. Users agree not to disrupt or misuse site resources.</p>
+        <p><strong>4. Updates to Terms:</strong> These terms may be updated as services evolve. Continued use of the site indicates acceptance of current terms.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Update Detected Toast -->
+  <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
+    <div class="update-toast-content">
+      <span class="update-badge">Update Detected</span>
+      <p id="update-toast-text">A newer version of Jean Strategic Insights is available.</p>
+    </div>
+    <div class="update-toast-actions">
+      <button id="reload-update-btn" class="primary-nav-btn" type="button">Reload Now</button>
+      <button id="dismiss-update-btn" class="secondary-btn" type="button">Later</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="workspace.js"></script>
+</body>
+</html>

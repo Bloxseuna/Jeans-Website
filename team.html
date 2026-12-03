@@ -4,13 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Our Team | Jean Strategic Insights</title>
+  <script>
+    (function () {
+      const saved = localStorage.getItem('jsi_theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ASMR Floating Cubes Canvas -->
   <canvas id="cube-canvas"></canvas>
 
   <!-- Top-Right Sun / Moon Theme Toggle -->
@@ -52,6 +59,13 @@
 
         <div class="header-actions">
           <a
+            href="workspace.html"
+            class="primary-nav-btn has-tooltip"
+            data-tooltip="Opens Workspace Portal login & QR scanner"
+          >
+            Workspace Portal
+          </a>
+          <a
             href="index.html"
             class="secondary-btn has-tooltip"
             data-tooltip="Goes back to the main site"
@@ -69,7 +83,6 @@
         </div>
 
         <div class="team-grid team-grid-two">
-          <!-- Jean: Founder -->
           <div
             class="flip-card reveal-up has-tooltip"
             tabindex="0"
@@ -102,7 +115,6 @@
             </div>
           </div>
 
-          <!-- Ari: Technical Chairperson -->
           <div
             class="flip-card reveal-up has-tooltip"
             tabindex="0"
@@ -145,7 +157,6 @@
         </div>
 
         <div class="team-grid team-grid-single">
-          <!-- Founder card again as Tutor -->
           <div
             class="flip-card reveal-up has-tooltip"
             tabindex="0"
@@ -194,6 +205,7 @@
           <a href="index.html" class="has-tooltip" data-tooltip="Goes back to the main site">Main Site</a>
           <a href="#management" class="has-tooltip" data-tooltip="Shows you our management team">Management</a>
           <a href="#tutors" class="has-tooltip" data-tooltip="Shows you our active tutors">Tutors</a>
+          <a href="workspace.html" class="has-tooltip" data-tooltip="Opens the QR-protected Workspace Portal">Workspace Portal</a>
         </div>
 
         <div class="footer-col">
@@ -247,6 +259,19 @@
     </div>
   </div>
 
+  <!-- Custom Update Detected Toast -->
+  <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
+    <div class="update-toast-content">
+      <span class="update-badge">Update Detected</span>
+      <p id="update-toast-text">A newer version of Jean Strategic Insights is available.</p>
+    </div>
+    <div class="update-toast-actions">
+      <button id="reload-update-btn" class="primary-nav-btn" type="button">Reload Now</button>
+      <button id="dismiss-update-btn" class="secondary-btn" type="button">Later</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

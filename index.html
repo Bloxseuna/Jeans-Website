@@ -4,13 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jean Strategic Insights</title>
+  <script>
+    (function () {
+      const saved = localStorage.getItem('jsi_theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="locked">
-  <!-- ASMR Floating Cubes Canvas -->
   <canvas id="cube-canvas"></canvas>
 
   <!-- Top-Right Sun / Moon Theme Toggle -->
@@ -76,6 +83,13 @@
 
           <div class="header-actions">
             <a
+              href="workspace.html"
+              class="primary-nav-btn has-tooltip"
+              data-tooltip="Opens Workspace Portal login & QR scanner"
+            >
+              Workspace Portal
+            </a>
+            <a
               href="team.html"
               class="secondary-btn has-tooltip"
               data-tooltip="Shows you our team"
@@ -131,6 +145,7 @@
             <h4>Our Team &amp; Navigation</h4>
             <a href="#academic-view" class="has-tooltip" data-tooltip="Scrolls to the top of Academic Tutoring">Academic Tutoring</a>
             <a href="team.html" class="has-tooltip" data-tooltip="Shows you our team">Our Team</a>
+            <a href="workspace.html" class="has-tooltip" data-tooltip="Opens the QR-protected Workspace Portal">Workspace Portal</a>
           </div>
 
           <div class="footer-col">
@@ -185,6 +200,19 @@
     </div>
   </div>
 
+  <!-- Custom Update Detected Toast -->
+  <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
+    <div class="update-toast-content">
+      <span class="update-badge">Update Detected</span>
+      <p id="update-toast-text">A newer version of Jean Strategic Insights is available.</p>
+    </div>
+    <div class="update-toast-actions">
+      <button id="reload-update-btn" class="primary-nav-btn" type="button">Reload Now</button>
+      <button id="dismiss-update-btn" class="secondary-btn" type="button">Later</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
