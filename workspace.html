@@ -7,7 +7,7 @@
   <script>
     (function () {
       const saved = localStorage.getItem('jsi_theme');
-      if (saved === 'light' || saved === 'dark') {
+      if (['dark', 'light', 'ocean', 'forest', 'violet', 'sunset'].includes(saved)) {
         document.documentElement.setAttribute('data-theme', saved);
       }
     })();
@@ -328,7 +328,10 @@
                 <h4 id="active-call-title">Connecting…</h4>
                 <p id="active-call-status" class="call-status" role="status" aria-live="polite">Connecting to the room…</p>
               </div>
-              <button id="leave-call-btn" class="secondary-btn" type="button">Leave room</button>
+              <div class="active-call-actions">
+                <button id="toggle-call-size-btn" class="secondary-btn" type="button" aria-expanded="false">Expand meeting</button>
+                <button id="leave-call-btn" class="secondary-btn" type="button">Leave room</button>
+              </div>
             </div>
             <div id="call-video-grid" class="call-video-grid" aria-live="polite"></div>
             <div id="call-audio-bin" class="call-audio-bin" aria-hidden="true"></div>
@@ -337,7 +340,38 @@
               <button id="toggle-camera-btn" class="secondary-btn" type="button" aria-pressed="false">Turn camera on</button>
               <button id="toggle-screen-share-btn" class="secondary-btn" type="button" aria-pressed="false">Share screen</button>
               <button id="toggle-hand-btn" class="secondary-btn" type="button" aria-pressed="false">Request to speak</button>
+              <button id="open-whiteboard-btn" class="secondary-btn" type="button" aria-expanded="false" aria-controls="call-whiteboard">Open whiteboard</button>
             </div>
+            <section id="call-whiteboard" class="call-whiteboard hidden" aria-label="Shared whiteboard">
+              <div class="whiteboard-heading">
+                <div>
+                  <h4>Shared whiteboard</h4>
+                  <p>Draw together in real time. Camera drawing uses hand tracking on this device only.</p>
+                </div>
+                <button id="close-whiteboard-btn" class="secondary-btn" type="button">Close whiteboard</button>
+              </div>
+              <div id="whiteboard-mode-picker" class="whiteboard-mode-picker">
+                <p>Would you like to draw with your camera?</p>
+                <button id="whiteboard-standard-btn" class="primary-nav-btn" type="button">Use standard drawing</button>
+                <button id="whiteboard-camera-btn" class="secondary-btn" type="button">Use camera draw</button>
+              </div>
+              <div id="whiteboard-workspace" class="whiteboard-workspace hidden">
+                <div class="whiteboard-toolbar" aria-label="Whiteboard tools">
+                  <label for="whiteboard-color">Pen color</label>
+                  <input id="whiteboard-color" type="color" value="#2563eb" />
+                  <label for="whiteboard-width">Pen width</label>
+                  <input id="whiteboard-width" type="range" min="2" max="18" value="5" />
+                  <button id="whiteboard-clear-btn" class="secondary-btn" type="button">Clear board</button>
+                  <button id="whiteboard-stop-camera-btn" class="secondary-btn hidden" type="button">Stop camera draw</button>
+                </div>
+                <div class="whiteboard-stage">
+                  <canvas id="whiteboard-canvas" aria-label="Shared drawing canvas"></canvas>
+                  <video id="whiteboard-camera-preview" class="whiteboard-camera-preview hidden" autoplay muted playsinline aria-label="Mirrored hand-tracking camera preview"></video>
+                </div>
+                <p id="whiteboard-status" class="call-status" role="status" aria-live="polite">Whiteboard ready. Draw with your mouse, pen, or touch.</p>
+                <p class="whiteboard-camera-note">To show your face while camera drawing, turn on the meeting camera. To present another window, use Share screen; the browser will ask you to choose what to share.</p>
+              </div>
+            </section>
             <div class="call-bottom-grid">
               <section class="call-participants-panel">
                 <h4>People in this room</h4>
@@ -535,13 +569,17 @@
         <h3 id="theme-settings-title">Appearance Settings</h3>
         <button id="close-theme-settings-btn" class="modal-close" type="button" aria-label="Close appearance settings">&times;</button>
       </div>
-      <p>Choose a light or dark look and personalize the accent color. Your choices are saved on this browser across the site.</p>
+      <p>Choose a theme and personalize its accent color. Your choices are saved on this browser across the site.</p>
       <div class="theme-settings-fields">
         <div>
-          <label for="theme-mode-select">Color mode</label>
+          <label for="theme-mode-select">Theme</label>
           <select id="theme-mode-select">
             <option value="dark">Dark</option>
             <option value="light">Light</option>
+            <option value="ocean">Ocean</option>
+            <option value="forest">Forest</option>
+            <option value="violet">Violet</option>
+            <option value="sunset">Sunset</option>
           </select>
         </div>
         <div>

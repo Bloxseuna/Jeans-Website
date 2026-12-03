@@ -17,6 +17,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const chatForm = document.getElementById('call-chat-form');
   const chatInput = document.getElementById('call-chat-input');
   const leaveCallBtn = document.getElementById('leave-call-btn');
+  const toggleCallSizeBtn = document.getElementById('toggle-call-size-btn');
+  const openWhiteboardBtn = document.getElementById('open-whiteboard-btn');
+  const closeWhiteboardBtn = document.getElementById('close-whiteboard-btn');
+  const whiteboard = document.getElementById('call-whiteboard');
+  const whiteboardModePicker = document.getElementById('whiteboard-mode-picker');
+  const whiteboardWorkspace = document.getElementById('whiteboard-workspace');
+  const whiteboardStandardBtn = document.getElementById('whiteboard-standard-btn');
+  const whiteboardCameraBtn = document.getElementById('whiteboard-camera-btn');
+  const whiteboardCanvas = document.getElementById('whiteboard-canvas');
+  const whiteboardColor = document.getElementById('whiteboard-color');
+  const whiteboardWidth = document.getElementById('whiteboard-width');
+  const whiteboardClearBtn = document.getElementById('whiteboard-clear-btn');
+  const whiteboardStatus = document.getElementById('whiteboard-status');
+  const whiteboardCameraVideo = document.getElementById('whiteboard-camera-preview');
+  const whiteboardStopCameraBtn = document.getElementById('whiteboard-stop-camera-btn');
   const microphoneBtn = document.getElementById('toggle-microphone-btn');
   const cameraBtn = document.getElementById('toggle-camera-btn');
   const screenShareBtn = document.getElementById('toggle-screen-share-btn');
@@ -33,8 +48,24 @@ document.addEventListener('DOMContentLoaded', () => {
   let screenShareEnabled = false;
   let handRaised = false;
   let loadingRooms = false;
+  let boardContext = whiteboardCanvas?.getContext('2d') || null;
+  let boardSegments = [];
+  let pendingBoardSegments = [];
+  let boardPublishTimer = null;
+  let drawingPointerId = null;
+  let lastPointerPoint = null;
+  let cameraStream = null;
+  let handLandmarker = null;
+  let cameraDrawFrame = null;
+  let lastCameraPoint = null;
+  let lastDetectionTime = -1;
   const raisedHands = new Set();
   const videoTiles = new Map();
+  const handTrackingVersion = '0.10.35';
+  const handTrackingModuleUrl = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${handTrackingVersion}/+esm`;
+  const handTrackingWasmUrl = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${handTrackingVersion}/wasm`;
+  const handTrackingModelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  let handTrackingModulePromise = null;
 
   const setStatus = (element, message, isError = false) => {
     if (!element) return;
@@ -243,7 +274,220 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   };
 
+  const validBoardSegment = (segment) =>
+    segment &&
+    [segment.x1, segment.y1, segment.x2, segment.y2, segment.width].every(Number.isFinite) &&
+    [segment.x1, segment.y1, segment.x2, segment.y2].every((point) => point >= 0 && point <= 1) &&
+    typeof segment.color === 'string' &&
+    /^#[0-9a-f]{6}$/i.test(segment.color) &&
+    segment.width >= 1 &&
+    segment.width <= 24;
+
+  const drawBoardSegment = (segment) => {
+    if (!boardContext || !whiteboardCanvas) return;
+    const rect = whiteboardCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    boardContext.beginPath();
+    boardContext.moveTo(segment.x1 * rect.width, segment.y1 * rect.height);
+    boardContext.lineTo(segment.x2 * rect.width, segment.y2 * rect.height);
+    boardContext.strokeStyle = segment.color;
+    boardContext.lineWidth = segment.width;
+    boardContext.lineCap = 'round';
+    boardContext.lineJoin = 'round';
+    boardContext.stroke();
+  };
+
+  const redrawWhiteboard = () => {
+    if (!boardContext || !whiteboardCanvas) return;
+    const rect = whiteboardCanvas.getBoundingClientRect();
+    const pixelRatio = window.devicePixelRatio || 1;
+    whiteboardCanvas.width = Math.round(rect.width * pixelRatio);
+    whiteboardCanvas.height = Math.round(rect.height * pixelRatio);
+    boardContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    boardSegments.forEach(drawBoardSegment);
+  };
+
+  const flushBoardSegments = async () => {
+    if (boardPublishTimer) {
+      clearTimeout(boardPublishTimer);
+      boardPublishTimer = null;
+    }
+    if (!pendingBoardSegments.length || !activeRoom) return;
+    const segments = pendingBoardSegments;
+    pendingBoardSegments = [];
+    for (let index = 0; index < segments.length; index += 50) {
+      await sendRoomData({
+        type: 'board',
+        action: 'segments',
+        segments: segments.slice(index, index + 50)
+      });
+    }
+  };
+
+  const queueBoardSegment = (segment) => {
+    if (!validBoardSegment(segment)) return;
+    boardSegments.push(segment);
+    if (boardSegments.length > 4000) boardSegments.splice(0, boardSegments.length - 4000);
+    drawBoardSegment(segment);
+    pendingBoardSegments.push(segment);
+    if (!boardPublishTimer) {
+      boardPublishTimer = window.setTimeout(() => {
+        void flushBoardSegments().catch((error) => {
+          setStatus(whiteboardStatus, `Could not share the drawing: ${error.message}`, true);
+        });
+      }, 35);
+    }
+  };
+
+  const clearWhiteboard = async (publish = true) => {
+    if (publish) await flushBoardSegments();
+    boardSegments = [];
+    pendingBoardSegments = [];
+    if (boardContext && whiteboardCanvas) {
+      boardContext.clearRect(0, 0, whiteboardCanvas.width, whiteboardCanvas.height);
+    }
+    if (publish && activeRoom) await sendRoomData({ type: 'board', action: 'clear' });
+  };
+
+  const drawBetween = (start, end) => {
+    const rect = whiteboardCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    queueBoardSegment({
+      x1: start.x,
+      y1: start.y,
+      x2: end.x,
+      y2: end.y,
+      color: whiteboardColor.value,
+      width: Number(whiteboardWidth.value)
+    });
+  };
+
+  const handleBoardMessage = (message) => {
+    if (message.action === 'clear') {
+      void clearWhiteboard(false);
+      return;
+    }
+    if (message.action === 'sync-request') {
+      const segments = boardSegments.slice();
+      for (let index = 0; index < segments.length; index += 50) {
+        void sendRoomData({
+          type: 'board',
+          action: 'sync-segments',
+          segments: segments.slice(index, index + 50)
+        }).catch((error) => {
+          setStatus(whiteboardStatus, `Could not sync the whiteboard: ${error.message}`, true);
+        });
+      }
+      return;
+    }
+    if (!['segments', 'sync-segments'].includes(message.action) || !Array.isArray(message.segments)) return;
+    message.segments.slice(0, 100).forEach((segment) => {
+      if (!validBoardSegment(segment)) return;
+      boardSegments.push(segment);
+      if (boardSegments.length > 4000) boardSegments.shift();
+      drawBoardSegment(segment);
+    });
+  };
+
+  const stopCameraDrawing = () => {
+    if (cameraDrawFrame !== null) cancelAnimationFrame(cameraDrawFrame);
+    cameraDrawFrame = null;
+    lastCameraPoint = null;
+    handLandmarker?.close();
+    handLandmarker = null;
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+    if (whiteboardCameraVideo) {
+      whiteboardCameraVideo.pause();
+      whiteboardCameraVideo.srcObject = null;
+      whiteboardCameraVideo.classList.add('hidden');
+    }
+    whiteboardStopCameraBtn?.classList.add('hidden');
+  };
+
+  const getHandTrackingModule = () => {
+    if (!handTrackingModulePromise) handTrackingModulePromise = import(handTrackingModuleUrl);
+    return handTrackingModulePromise;
+  };
+
+  const trackCameraDrawing = () => {
+    if (!handLandmarker || !whiteboardCameraVideo || whiteboardCameraVideo.readyState < 2) {
+      cameraDrawFrame = requestAnimationFrame(trackCameraDrawing);
+      return;
+    }
+    if (whiteboardCameraVideo.currentTime !== lastDetectionTime) {
+      try {
+        lastDetectionTime = whiteboardCameraVideo.currentTime;
+        const result = handLandmarker.detectForVideo(whiteboardCameraVideo, performance.now());
+        const landmarks = result.landmarks?.[0];
+        if (landmarks) {
+          const indexTip = landmarks[8];
+          const thumbTip = landmarks[4];
+          const pinching = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y) < 0.055;
+          if (pinching) {
+            const point = { x: 1 - indexTip.x, y: indexTip.y };
+            if (lastCameraPoint) drawBetween(lastCameraPoint, point);
+            lastCameraPoint = point;
+          } else {
+            lastCameraPoint = null;
+          }
+        } else {
+          lastCameraPoint = null;
+        }
+      } catch (error) {
+        stopCameraDrawing();
+        setStatus(whiteboardStatus, `Hand tracking stopped: ${error.message}`, true);
+        return;
+      }
+    }
+    cameraDrawFrame = requestAnimationFrame(trackCameraDrawing);
+  };
+
+  const startCameraDrawing = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Camera drawing requires a supported browser and a secure connection.');
+    }
+    setStatus(whiteboardStatus, 'Requesting camera permission for hand tracking…');
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: 'user' }
+    });
+    try {
+      const vision = await getHandTrackingModule();
+      const fileset = await vision.FilesetResolver.forVisionTasks(handTrackingWasmUrl);
+      const options = {
+        baseOptions: { modelAssetPath: handTrackingModelUrl, delegate: 'GPU' },
+        runningMode: 'VIDEO',
+        numHands: 1
+      };
+      try {
+        handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, options);
+      } catch {
+        handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+          ...options,
+          baseOptions: { modelAssetPath: handTrackingModelUrl, delegate: 'CPU' }
+        });
+      }
+      whiteboardCameraVideo.srcObject = cameraStream;
+      whiteboardCameraVideo.classList.remove('hidden');
+      await whiteboardCameraVideo.play();
+      whiteboardStopCameraBtn.classList.remove('hidden');
+      setStatus(whiteboardStatus, 'Camera drawing is on. Pinch your thumb and index finger, then move your hand to draw.');
+      cameraDrawFrame = requestAnimationFrame(trackCameraDrawing);
+    } catch (error) {
+      stopCameraDrawing();
+      throw error;
+    }
+  };
+
+  const closeWhiteboard = () => {
+    stopCameraDrawing();
+    whiteboard.classList.add('hidden');
+    openWhiteboardBtn.setAttribute('aria-expanded', 'false');
+  };
+
   const leaveRoom = async () => {
+    stopCameraDrawing();
     if (activeRoom) {
       const room = activeRoom;
       activeRoom = null;
@@ -260,6 +504,17 @@ document.addEventListener('DOMContentLoaded', () => {
     participantList?.replaceChildren();
     chatMessages?.replaceChildren();
     activeCallPanel.classList.add('hidden');
+    activeCallPanel.classList.remove('is-expanded');
+    document.body.classList.remove('call-expanded');
+    toggleCallSizeBtn?.setAttribute('aria-expanded', 'false');
+    toggleCallSizeBtn.textContent = 'Expand meeting';
+    closeWhiteboard();
+    boardSegments = [];
+    pendingBoardSegments = [];
+    boardPublishTimer = null;
+    if (whiteboardCanvas && boardContext) {
+      boardContext.clearRect(0, 0, whiteboardCanvas.width, whiteboardCanvas.height);
+    }
     microphoneBtn.textContent = 'Turn microphone on';
     cameraBtn.textContent = 'Turn camera on';
     screenShareBtn.textContent = 'Share screen';
@@ -282,6 +537,10 @@ document.addEventListener('DOMContentLoaded', () => {
     activeCallTitle.textContent = room.title;
     activeCallType.textContent = room.room_type === 'class' ? 'Class' : 'Meeting';
     activeCallPanel.classList.remove('hidden');
+    activeCallPanel.classList.add('is-expanded');
+    document.body.classList.add('call-expanded');
+    toggleCallSizeBtn?.setAttribute('aria-expanded', 'true');
+    if (toggleCallSizeBtn) toggleCallSizeBtn.textContent = 'Minimize meeting';
     setStatus(activeCallStatus, 'Requesting a secure room token…');
 
     try {
@@ -338,6 +597,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (message.raised) raisedHands.add(participant.identity);
             else raisedHands.delete(participant.identity);
             renderParticipants();
+          } else if (message.type === 'board') {
+            handleBoardMessage(message);
           }
         } catch {
           setStatus(activeCallStatus, 'A room message could not be decoded.', true);
@@ -349,6 +610,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       await liveRoom.connect(tokenData.serverUrl, tokenData.token);
       renderParticipants();
+      try {
+        await sendRoomData({ type: 'board', action: 'sync-request' });
+      } catch (error) {
+        setStatus(whiteboardStatus, `Could not sync the whiteboard yet: ${error.message}`, true);
+      }
       setStatus(activeCallStatus, 'Connected. Your camera and microphone are off until you turn them on.');
       setStatus(roomStatus, `Joined ${room.title}.`);
     } catch (error) {
@@ -357,6 +623,10 @@ document.addEventListener('DOMContentLoaded', () => {
         activeRoom = null;
       }
       activeCallPanel.classList.add('hidden');
+      activeCallPanel.classList.remove('is-expanded');
+      document.body.classList.remove('call-expanded');
+      toggleCallSizeBtn?.setAttribute('aria-expanded', 'false');
+      if (toggleCallSizeBtn) toggleCallSizeBtn.textContent = 'Expand meeting';
       setStatus(roomStatus, `Could not join ${room.title}: ${error.message}`, true);
     }
   };
@@ -415,6 +685,73 @@ document.addEventListener('DOMContentLoaded', () => {
 
   refreshRoomsBtn?.addEventListener('click', loadRooms);
   leaveCallBtn?.addEventListener('click', leaveRoom);
+  toggleCallSizeBtn?.addEventListener('click', () => {
+    const expanded = activeCallPanel.classList.toggle('is-expanded');
+    document.body.classList.toggle('call-expanded', expanded);
+    toggleCallSizeBtn.setAttribute('aria-expanded', String(expanded));
+    toggleCallSizeBtn.textContent = expanded ? 'Minimize meeting' : 'Expand meeting';
+  });
+  openWhiteboardBtn?.addEventListener('click', () => {
+    whiteboard.classList.remove('hidden');
+    whiteboardModePicker.classList.remove('hidden');
+    whiteboardWorkspace.classList.add('hidden');
+    openWhiteboardBtn.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(redrawWhiteboard);
+  });
+  closeWhiteboardBtn?.addEventListener('click', closeWhiteboard);
+  whiteboardStandardBtn?.addEventListener('click', () => {
+    whiteboardModePicker.classList.add('hidden');
+    whiteboardWorkspace.classList.remove('hidden');
+    setStatus(whiteboardStatus, 'Whiteboard ready. Draw with your mouse, pen, or touch.');
+    requestAnimationFrame(redrawWhiteboard);
+  });
+  whiteboardCameraBtn?.addEventListener('click', async () => {
+    whiteboardModePicker.classList.add('hidden');
+    whiteboardWorkspace.classList.remove('hidden');
+    requestAnimationFrame(redrawWhiteboard);
+    try {
+      await startCameraDrawing();
+    } catch (error) {
+      setStatus(whiteboardStatus, `Could not start camera drawing: ${error.message}`, true);
+    }
+  });
+  whiteboardStopCameraBtn?.addEventListener('click', () => {
+    stopCameraDrawing();
+    setStatus(whiteboardStatus, 'Camera drawing stopped. Use the board with mouse, pen, or touch.');
+  });
+  whiteboardClearBtn?.addEventListener('click', async () => {
+    try {
+      await clearWhiteboard();
+    } catch (error) {
+      setStatus(whiteboardStatus, `Could not clear the shared board: ${error.message}`, true);
+    }
+  });
+  whiteboardCanvas?.addEventListener('pointerdown', (event) => {
+    if (whiteboardWorkspace.classList.contains('hidden')) return;
+    const rect = whiteboardCanvas.getBoundingClientRect();
+    drawingPointerId = event.pointerId;
+    whiteboardCanvas.setPointerCapture(event.pointerId);
+    lastPointerPoint = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
+    drawBetween(lastPointerPoint, { x: lastPointerPoint.x + 0.001, y: lastPointerPoint.y });
+  });
+  whiteboardCanvas?.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== drawingPointerId || !lastPointerPoint) return;
+    const rect = whiteboardCanvas.getBoundingClientRect();
+    const point = {
+      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+    };
+    drawBetween(lastPointerPoint, point);
+    lastPointerPoint = point;
+  });
+  const finishPointerDrawing = (event) => {
+    if (event.pointerId !== drawingPointerId) return;
+    drawingPointerId = null;
+    lastPointerPoint = null;
+  };
+  whiteboardCanvas?.addEventListener('pointerup', finishPointerDrawing);
+  whiteboardCanvas?.addEventListener('pointercancel', finishPointerDrawing);
+  window.addEventListener('resize', () => requestAnimationFrame(redrawWhiteboard));
   microphoneBtn?.addEventListener('click', async () => {
     if (!activeRoom) return;
     try {

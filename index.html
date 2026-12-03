@@ -7,7 +7,7 @@
   <script>
     (function () {
       const saved = localStorage.getItem('jsi_theme');
-      if (saved === 'light' || saved === 'dark') {
+      if (['dark', 'light', 'ocean', 'forest', 'violet', 'sunset'].includes(saved)) {
         document.documentElement.setAttribute('data-theme', saved);
       }
     })();
@@ -102,14 +102,6 @@
               data-tooltip="Sign in to your Workspace account"
             >
               Sign In
-            </a>
-            <a
-              data-workspace-signup-link
-              href="workspace.html?mode=signup"
-              class="secondary-btn has-tooltip"
-              data-tooltip="Create a Workspace account"
-            >
-              Create Account
             </a>
             <div id="workspace-account-summary" class="workspace-account-summary hidden" aria-live="polite">
               <span id="workspace-account-role" class="workspace-account-role"></span>
@@ -208,13 +200,17 @@
         <h3 id="theme-settings-title">Appearance Settings</h3>
         <button id="close-theme-settings-btn" class="modal-close" type="button" aria-label="Close appearance settings">&times;</button>
       </div>
-      <p>Choose a light or dark look and personalize the accent color. Your choices are saved on this browser across the site.</p>
+      <p>Choose a theme and personalize its accent color. Your choices are saved on this browser across the site.</p>
       <div class="theme-settings-fields">
         <div>
-          <label for="theme-mode-select">Color mode</label>
+          <label for="theme-mode-select">Theme</label>
           <select id="theme-mode-select">
             <option value="dark">Dark</option>
             <option value="light">Light</option>
+            <option value="ocean">Ocean</option>
+            <option value="forest">Forest</option>
+            <option value="violet">Violet</option>
+            <option value="sunset">Sunset</option>
           </select>
         </div>
         <div>

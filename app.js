@@ -22,7 +22,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const workspaceLoginLinks = document.querySelectorAll('[data-workspace-login-link]');
-  const workspaceSignupLinks = document.querySelectorAll('[data-workspace-signup-link]');
   const workspaceAccountSummary = document.getElementById('workspace-account-summary');
   const workspaceAccountRole = document.getElementById('workspace-account-role');
   const workspaceAccountEmail = document.getElementById('workspace-account-email');
@@ -36,9 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 'Open your signed-in Workspace'
           : 'Sign in to your Workspace account';
       }
-    });
-    workspaceSignupLinks.forEach((link) => {
-      link.hidden = isSignedIn;
     });
     workspaceAccountSummary?.classList.toggle('hidden', !isSignedIn);
   };
@@ -71,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ? 'Student'
             : role || 'Member';
       if (workspaceAccountRole) {
-        workspaceAccountRole.textContent = `${displayRole} account`;
+        workspaceAccountRole.textContent = displayRole;
       }
     } catch (error) {
       if (requestId !== workspaceAccountRequest) return;
@@ -130,8 +126,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const THEME_KEY = 'jsi_theme';
   const ACCENT_KEY = 'jsi_accent';
   const DEFAULT_ACCENT = '#2563eb';
+  const THEME_ACCENTS = {
+    dark: DEFAULT_ACCENT,
+    light: DEFAULT_ACCENT,
+    ocean: '#06b6d4',
+    forest: '#22c55e',
+    violet: '#a78bfa',
+    sunset: '#f97316'
+  };
   const savedAccent = localStorage.getItem(ACCENT_KEY);
-  let activeAccent = savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : DEFAULT_ACCENT;
+  let activeAccent = savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : null;
 
   const syncThemeIcons = (theme) => {
     const isLight = theme === 'light';
@@ -172,11 +176,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const applyTheme = (theme) => {
-    if (theme !== 'light' && theme !== 'dark') return;
+    if (!['dark', 'light', 'ocean', 'forest', 'violet', 'sunset'].includes(theme)) return;
     root.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
     syncThemeIcons(theme);
-    applyAccent(activeAccent, false);
+    applyAccent(activeAccent || THEME_ACCENTS[theme], false);
   };
 
   const initialTheme = localStorage.getItem(THEME_KEY) || root.getAttribute('data-theme') || 'dark';

@@ -1,6 +1,6 @@
 # LiveKit setup
 
-The Workspace uses LiveKit for real-time audio, video, screen sharing, room chat, and raised hands. The API secret is used only by the Netlify Function; never add it to `config.js` or browser code.
+The Workspace uses LiveKit for real-time audio, video, screen sharing, room chat, raised hands, and shared whiteboard strokes. Camera drawing uses MediaPipe hand tracking in the browser; it requests camera permission separately from the meeting camera. The API secret is used only by the Netlify Function; never add it to `config.js` or browser code.
 
 ## 1. Apply the database schema
 
@@ -30,4 +30,4 @@ Signed-in members can request a 30-minute meeting time in their local timezone. 
 
 ## 4. Use the calls
 
-Signed-in members can create meetings. Tutor and Management accounts can create classes; Management must verify their passcode first. Open a room from the Workspace to use the microphone, camera, screen sharing, chat, or request-to-speak controls. Live calls require the Netlify environment variables above.
+Signed-in members can create meetings. Tutor and Management accounts can create classes; Management must verify their passcode first. Joining opens an expanded meeting view. Use **Open whiteboard** to draw with a mouse, pen, or touch, or choose camera drawing and pinch your thumb and index finger to draw in the air. Camera hand-tracking assets load from jsDelivr and Google-hosted MediaPipe resources. The meeting camera and screen-share controls can be used alongside the whiteboard; the browser will ask you to choose a screen or window to share. Live calls require the Netlify environment variables above.
