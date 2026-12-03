@@ -157,7 +157,7 @@ set search_path = public, extensions, auth, pg_temp
 as $$
 declare
   current_user_id uuid := auth.uid();
-  current_time timestamptz := clock_timestamp();
+  verification_time timestamptz := clock_timestamp();
   stored_hash text;
   granted_role text;
   attempts public.workspace_passcode_attempts%rowtype;
@@ -181,19 +181,19 @@ begin
   where user_id = current_user_id
   for update;
 
-  if attempts.locked_until is not null and attempts.locked_until > current_time then
+  if attempts.locked_until is not null and attempts.locked_until > verification_time then
     raise exception 'Too many failed passcode attempts. Try again after the lock expires.';
   end if;
 
-  if attempts.window_started_at < current_time - interval '15 minutes' then
+  if attempts.window_started_at < verification_time - interval '15 minutes' then
     attempts.attempt_count := 0;
-    attempts.window_started_at := current_time;
+    attempts.window_started_at := verification_time;
     attempts.locked_until := null;
   end if;
 
   if attempts.attempt_count >= 5 then
     update public.workspace_passcode_attempts
-    set locked_until = current_time + interval '15 minutes'
+    set locked_until = verification_time + interval '15 minutes'
     where user_id = current_user_id;
     raise exception 'Too many failed passcode attempts. Try again after the lock expires.';
   end if;
@@ -229,7 +229,7 @@ begin
     set window_started_at = attempts.window_started_at,
         attempt_count = attempts.attempt_count,
         locked_until = case
-          when attempts.attempt_count >= 5 then current_time + interval '15 minutes'
+          when attempts.attempt_count >= 5 then verification_time + interval '15 minutes'
           else null
         end
     where user_id = current_user_id;
@@ -243,14 +243,14 @@ begin
   end if;
 
   update public.workspace_passcode_attempts
-  set window_started_at = current_time,
+  set window_started_at = verification_time,
       attempt_count = 0,
       locked_until = null
   where user_id = current_user_id;
 
   if requested_purpose = 'management' then
     insert into public.workspace_admin_verifications (user_id, verified_at, expires_at)
-    values (current_user_id, current_time, current_time + interval '5 minutes')
+    values (current_user_id, verification_time, verification_time + interval '5 minutes')
     on conflict (user_id) do update
     set verified_at = excluded.verified_at,
         expires_at = excluded.expires_at;
