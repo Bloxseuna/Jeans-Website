@@ -61,6 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeAdminQrBtn = document.getElementById('close-admin-qr-btn');
   const adminStartCamBtn = document.getElementById('admin-start-cam-btn');
   const adminQrFileInput = document.getElementById('admin-qr-file-input');
+  const adminQrStatus = document.getElementById('admin-qr-status');
 
   let currentProfile = null;
   let qrVerifiedForSession = false;
@@ -186,20 +187,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const renderUserQrPass = (profile) => {
     if (!qrOutput || !profile?.qr_token) return;
     qrOutput.innerHTML = '';
-    const payload = JSON.stringify({
-      app: 'JSI_WORKSPACE',
-      uid: profile.id,
-      token: profile.qr_token,
-      role: profile.role
-    });
-
     new QRCode(qrOutput, {
-      text: payload,
-      width: 200,
-      height: 200,
+      text: profile.qr_token,
+      width: 260,
+      height: 260,
       colorDark: '#0f172a',
       colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.H
+      correctLevel: QRCode.CorrectLevel.M
     });
 
     if (issuedRoleLabel) issuedRoleLabel.textContent = profile.role;
@@ -213,6 +207,15 @@ document.addEventListener('DOMContentLoaded', () => {
       smsQrLink.href = `sms:${cleanPhone}?body=${text}`;
     }
   };
+
+  if (smsQrLink) {
+    smsQrLink.addEventListener('click', (event) => {
+      if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        event.preventDefault();
+        showBanner('SMS drafts require a phone with a messaging app. Download the QR image to transfer your pass; this website cannot send SMS directly.', true);
+      }
+    });
+  }
 
   if (downloadQrBtn) {
     downloadQrBtn.addEventListener('click', () => {
@@ -379,16 +382,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // Validate Scanned QR Payload
   const verifyQrPayload = async (decodedText, isAdminCheck = false) => {
     if (!currentProfile?.qr_token_hash) return false;
-    let parsed;
+    let token = String(decodedText).trim();
     try {
-      parsed = JSON.parse(decodedText);
+      const parsed = JSON.parse(token);
+      if (parsed.app !== 'JSI_WORKSPACE' || parsed.uid !== currentProfile.id) return false;
+      token = parsed.token;
     } catch {
-      return false;
+      // New QR passes contain only the token; older passes contain a JSON payload.
     }
-    if (parsed.app !== 'JSI_WORKSPACE' || parsed.uid !== currentProfile.id) return false;
-    if (typeof parsed.token !== 'string') return false;
-    if ((await hashQrToken(parsed.token)) !== currentProfile.qr_token_hash) return false;
+    if (typeof token !== 'string' || !/^JSI-[0-9a-f]{36}$/.test(token)) return false;
+    if ((await hashQrToken(token)) !== currentProfile.qr_token_hash) return false;
     return !isAdminCheck || currentProfile.role === 'Management';
+  };
+
+  const getQrBox = (viewfinderWidth, viewfinderHeight) => {
+    const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.85);
+    return { width: size, height: size };
   };
 
   // Login QR Camera & File Scanning
@@ -400,7 +409,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         await loginScanner.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
+          { fps: 10, qrbox: getQrBox },
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, false)) {
               await stopAnyScanners();
@@ -590,6 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Management Admin Portal QR Gate
   if (openAdminGateBtn) {
     openAdminGateBtn.addEventListener('click', () => {
+      if (adminQrStatus) adminQrStatus.textContent = 'Start the camera or upload a QR image.';
       if (adminQrModal) adminQrModal.classList.remove('hidden');
     });
   }
@@ -613,20 +623,24 @@ document.addEventListener('DOMContentLoaded', () => {
   if (adminStartCamBtn) {
     adminStartCamBtn.addEventListener('click', async () => {
       await stopAnyScanners();
+      if (adminQrStatus) adminQrStatus.textContent = 'Camera started. Hold the QR pass steady inside the frame.';
       adminScanner = new Html5Qrcode('admin-qr-reader');
       try {
         await adminScanner.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 200, height: 200 } },
+          { fps: 10, qrbox: getQrBox },
           async (decodedText) => {
             if (await verifyQrPayload(decodedText, true)) {
               await unlockAdminPortal();
             } else {
-              showBanner('Invalid Management QR Code.', true);
+              if (adminQrStatus) {
+                adminQrStatus.textContent = 'QR detected, but it does not match this signed-in Management account.';
+              }
             }
           }
         );
       } catch (error) {
+        if (adminQrStatus) adminQrStatus.textContent = `Camera unavailable: ${error.message}`;
         showBanner(`Camera unavailable. Upload your Management QR image instead. ${error.message}`, true);
       }
     });
@@ -644,9 +658,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (await verifyQrPayload(decodedText, true)) {
           await unlockAdminPortal();
         } else {
-          showBanner('Invalid Management QR Code.', true);
+          if (adminQrStatus) {
+            adminQrStatus.textContent = 'QR detected, but it does not match this signed-in Management account.';
+          }
         }
       } catch (error) {
+        if (adminQrStatus) adminQrStatus.textContent = `Could not read QR image: ${error.message}`;
         showBanner(`Could not verify QR code from image. ${error.message}`, true);
       } finally {
         adminQrFileInput.value = '';

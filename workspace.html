@@ -142,10 +142,11 @@
           <div id="qrcode-output" class="qrcode-frame"></div>
           <div class="qr-actions-col">
             <button id="download-qr-btn" class="primary-nav-btn" type="button">Download QR Image</button>
-            <a id="sms-qr-link" href="#" class="secondary-btn" target="_blank" rel="noopener">Send Pass Link to Phone (SMS)</a>
+            <a id="sms-qr-link" href="#" class="secondary-btn">Open SMS Draft</a>
             <button id="proceed-scan-btn" class="secondary-btn" type="button">Proceed to QR Login Scanner</button>
           </div>
         </div>
+        <p class="ws-sub">SMS opens a draft only on a device with a messaging app. The website cannot send an SMS automatically.</p>
       </section>
 
       <!-- STEP 3: QR Code Login Gate (Scan from Phone Camera or Upload QR Image) -->
@@ -285,6 +286,7 @@
             <input id="admin-qr-file-input" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
+        <p id="admin-qr-status" class="ws-sub" role="status" aria-live="polite">Start the camera or upload a QR image.</p>
         <div id="admin-qr-reader" class="qr-reader-box"></div>
       </div>
     </div>
