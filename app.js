@@ -1,6 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.documentElement;
   const themeToggle = document.getElementById('theme-toggle');
+  const themeSettingsBtn = document.getElementById('theme-settings-btn');
+  const themeSettingsModal = document.getElementById('theme-settings-modal');
+  const closeThemeSettingsBtn = document.getElementById('close-theme-settings-btn');
+  const doneThemeSettingsBtn = document.getElementById('done-theme-settings-btn');
+  const themeModeSelect = document.getElementById('theme-mode-select');
+  const themeAccentInput = document.getElementById('theme-accent-input');
+  const resetThemeBtn = document.getElementById('reset-theme-btn');
   const sunIcon = document.getElementById('sun-icon');
   const moonIcon = document.getElementById('moon-icon');
   const continueBtn = document.getElementById('continue-btn');
@@ -22,17 +29,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Persistent Dark / Light Theme Across Tab Reloads
   const THEME_KEY = 'jsi_theme';
+  const ACCENT_KEY = 'jsi_accent';
+  const DEFAULT_ACCENT = '#2563eb';
+  const savedAccent = localStorage.getItem(ACCENT_KEY);
+  let activeAccent = savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : DEFAULT_ACCENT;
 
   const syncThemeIcons = (theme) => {
     const isLight = theme === 'light';
     if (sunIcon) sunIcon.classList.toggle('hidden', isLight);
     if (moonIcon) moonIcon.classList.toggle('hidden', !isLight);
+    if (themeModeSelect) themeModeSelect.value = theme;
+  };
+
+  const mixColor = (channel, target, amount) =>
+    Math.round(channel + (target - channel) * amount);
+
+  const applyAccent = (color, persist = true) => {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+    activeAccent = color;
+    const channels = color.slice(1).match(/.{2}/g).map((part) => parseInt(part, 16));
+    const isDark = root.getAttribute('data-theme') !== 'light';
+    const target = isDark ? 255 : 0;
+    const amount = isDark ? 0.18 : 0.16;
+    const hover = channels
+      .map((channel) => mixColor(channel, target, amount).toString(16).padStart(2, '0'))
+      .join('');
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-hover', `#${hover}`);
+    root.style.setProperty(
+      '--accent-soft',
+      `rgba(${channels.join(', ')}, ${isDark ? 0.18 : 0.12})`
+    );
+    if (themeAccentInput) themeAccentInput.value = color;
+    if (persist) localStorage.setItem(ACCENT_KEY, color);
   };
 
   const applyTheme = (theme) => {
+    if (theme !== 'light' && theme !== 'dark') return;
     root.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
     syncThemeIcons(theme);
+    applyAccent(activeAccent, false);
   };
 
   const initialTheme = localStorage.getItem(THEME_KEY) || root.getAttribute('data-theme') || 'dark';
@@ -44,6 +81,57 @@ document.addEventListener('DOMContentLoaded', () => {
       applyTheme(nextTheme);
     });
   }
+
+  if (themeSettingsBtn && themeSettingsModal) {
+    themeSettingsBtn.addEventListener('click', () => {
+      themeSettingsModal.classList.remove('hidden');
+      closeThemeSettingsBtn?.focus();
+    });
+  }
+
+  [closeThemeSettingsBtn, doneThemeSettingsBtn].forEach((button) => {
+    if (button) {
+      button.addEventListener('click', () => {
+        themeSettingsModal?.classList.add('hidden');
+        themeSettingsBtn?.focus();
+      });
+    }
+  });
+
+  if (themeSettingsModal) {
+    themeSettingsModal.addEventListener('click', (event) => {
+      if (event.target === themeSettingsModal) {
+        themeSettingsModal.classList.add('hidden');
+        themeSettingsBtn?.focus();
+      }
+    });
+  }
+
+  if (themeModeSelect) {
+    themeModeSelect.addEventListener('change', () => applyTheme(themeModeSelect.value));
+  }
+
+  if (themeAccentInput) {
+    themeAccentInput.addEventListener('input', () => applyAccent(themeAccentInput.value));
+  }
+
+  document.querySelectorAll('[data-accent]').forEach((button) => {
+    button.addEventListener('click', () => applyAccent(button.getAttribute('data-accent')));
+  });
+
+  if (resetThemeBtn) {
+    resetThemeBtn.addEventListener('click', () => {
+      applyTheme('dark');
+      applyAccent(DEFAULT_ACCENT);
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && themeSettingsModal && !themeSettingsModal.classList.contains('hidden')) {
+      themeSettingsModal.classList.add('hidden');
+      themeSettingsBtn?.focus();
+    }
+  });
 
   // Custom UI Update Detector (checks version.json without browser popups)
   const updateToast = document.getElementById('update-toast');
@@ -146,6 +234,29 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+
+  if (flipCards.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let nextCardIndex = 0;
+    const autoFlipNextCard = () => {
+      if (document.hidden) return;
+      for (let attempt = 0; attempt < flipCards.length; attempt += 1) {
+        const card = flipCards[nextCardIndex % flipCards.length];
+        nextCardIndex += 1;
+        if (
+          card.classList.contains('flipped') ||
+          card.matches(':hover') ||
+          card.contains(document.activeElement)
+        ) {
+          continue;
+        }
+        card.classList.add('auto-flipped');
+        window.setTimeout(() => card.classList.remove('auto-flipped'), 2400);
+        break;
+      }
+    };
+    window.setTimeout(autoFlipNextCard, 1600);
+    window.setInterval(autoFlipNextCard, 5200);
+  }
 
   // Terms and Conditions Modal
   const termsModal = document.getElementById('terms-modal');

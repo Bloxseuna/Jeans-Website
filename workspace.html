@@ -46,6 +46,19 @@
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
     </svg>
   </button>
+  <button
+    id="theme-settings-btn"
+    class="theme-settings-btn has-tooltip"
+    type="button"
+    data-tooltip="Customize your theme"
+    aria-label="Open theme settings"
+    aria-haspopup="dialog"
+    aria-controls="theme-settings-modal"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 21v-7"></path><path d="M4 10V3"></path><path d="M12 21v-9"></path><path d="M12 8V3"></path><path d="M20 21v-5"></path><path d="M20 12V3"></path><path d="M2 14h4"></path><path d="M10 8h4"></path><path d="M18 16h4"></path>
+    </svg>
+  </button>
 
   <main class="team-page-wrapper">
     <div class="academic-container">
@@ -164,20 +177,34 @@
             <input id="passcode-image-input" type="file" accept="image/*" class="hidden" />
           </label>
           <button id="show-my-qr-btn" class="secondary-btn" type="button">View My Passcode</button>
-          <button id="regenerate-qr-btn" class="secondary-btn" type="button">Replace Lost Passcode</button>
+          <button id="regenerate-qr-btn" class="secondary-btn" type="button">Rotate Passcode</button>
         </div>
 
         <p id="login-passcode-status" class="qr-status" data-state="idle" role="status" aria-live="polite">Camera is off. Select “Scan With Camera” to begin.</p>
         <div id="passcode-reader" class="passcode-reader-box"></div>
+        <div id="rotate-passcode-panel" class="passcode-rotate-panel hidden">
+          <p>Rotating requires your current passcode. If you have lost it, contact a workspace administrator for a verified reset.</p>
+          <form id="rotate-passcode-form" class="ws-form">
+            <div class="form-group">
+              <label for="rotate-current-passcode">Current passcode</label>
+              <input id="rotate-current-passcode" type="password" required maxlength="256" autocomplete="off" placeholder="Enter your current passcode" />
+            </div>
+            <button type="submit" class="primary-nav-btn">Rotate to a new passcode</button>
+          </form>
+        </div>
       </section>
 
       <!-- STEP 4: Authenticated Workspace Dashboard (Tasks, Info, Notes, Announcements + Admin Portal) -->
       <section id="dashboard-step" class="hidden">
-        <div class="ws-dashboard-bar reveal-up">
-          <div>
-            <span class="pill" id="dash-role-pill">Role: Member</span>
-            <h3 id="dash-welcome">Welcome to your Workspace</h3>
-            <p class="ws-sub" id="dash-meta"></p>
+        <div class="ws-dashboard-bar ws-profile-banner reveal-up">
+          <div class="profile-banner-main">
+            <div id="dash-avatar" class="profile-avatar" aria-hidden="true">JS</div>
+            <div class="profile-banner-copy">
+              <span class="profile-kicker">YOUR WORKSPACE</span>
+              <span class="pill" id="dash-role-pill">Role: Member</span>
+              <h3 id="dash-welcome">Welcome to your Workspace</h3>
+              <p class="ws-sub" id="dash-meta"></p>
+            </div>
           </div>
           <div class="header-actions">
             <button id="dash-view-qr-btn" class="secondary-btn has-tooltip" type="button" data-tooltip="Displays your numeric Workspace passcode">
@@ -194,6 +221,103 @@
           </div>
         </div>
 
+        <div class="workspace-v2-heading">
+          <div>
+            <span class="pill">Workspace V2</span>
+            <h2>Tasks, notes &amp; learning updates</h2>
+          </div>
+          <p>Personal work stays private. Shared assignments show your own completion status.</p>
+        </div>
+
+        <section id="tutor-task-studio" class="ws-panel tutor-task-studio hidden">
+          <div class="admin-studio-header">
+            <div>
+              <span class="pill">Tutor Tools</span>
+              <h3>Assign a shared task</h3>
+            </div>
+          </div>
+          <form id="tutor-assignment-form" class="ws-form assignment-form">
+            <div class="admin-row">
+              <div class="form-group">
+                <label for="tutor-task-title">Task title</label>
+                <input id="tutor-task-title" name="title" type="text" required maxlength="160" placeholder="e.g. Revise quadratic equations" />
+              </div>
+              <div class="form-group">
+                <label for="tutor-task-due">Due date</label>
+                <input id="tutor-task-due" name="due_at" type="date" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="tutor-task-details">Instructions</label>
+              <textarea id="tutor-task-details" name="details" rows="3" maxlength="10000" placeholder="Add guidance for students..."></textarea>
+            </div>
+            <button type="submit" class="primary-nav-btn">Assign to students</button>
+          </form>
+        </section>
+
+        <div class="workspace-v2-grid">
+          <section class="workspace-module">
+            <div class="module-heading">
+              <div>
+                <span class="pill">Private to you</span>
+                <h3>My Tasks</h3>
+              </div>
+            </div>
+            <form id="personal-task-form" class="ws-form compact-form">
+              <div class="form-group">
+                <label for="personal-task-title">Add a personal task</label>
+                <input id="personal-task-title" name="title" type="text" required maxlength="160" placeholder="What do you need to do?" />
+              </div>
+              <div class="form-group">
+                <label for="personal-task-due">Due date (optional)</label>
+                <input id="personal-task-due" name="due_at" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="personal-task-details">Details (optional)</label>
+                <textarea id="personal-task-details" name="details" rows="2" maxlength="10000" placeholder="Add a reminder or notes..."></textarea>
+              </div>
+              <button type="submit" class="primary-nav-btn">Add Task</button>
+            </form>
+            <div id="personal-task-list" class="workspace-item-list" aria-live="polite"></div>
+          </section>
+
+          <section class="workspace-module">
+            <div class="module-heading">
+              <div>
+                <span class="pill">Assigned by tutors or management</span>
+                <h3>Shared Tasks</h3>
+              </div>
+            </div>
+            <p class="module-description">Mark assignments complete to track your own progress.</p>
+            <div id="shared-task-list" class="workspace-item-list" aria-live="polite"></div>
+          </section>
+
+          <section class="workspace-module notes-module">
+            <div class="module-heading">
+              <div>
+                <span class="pill">Private to you</span>
+                <h3>My Notes</h3>
+              </div>
+            </div>
+            <form id="note-form" class="ws-form note-form">
+              <div class="form-group">
+                <label for="note-title">Note title</label>
+                <input id="note-title" name="title" type="text" required maxlength="160" placeholder="Give your note a title" />
+              </div>
+              <div class="form-group">
+                <label for="note-content">Note content</label>
+                <textarea id="note-content" name="content" rows="4" maxlength="20000" placeholder="Write study notes, ideas, or meeting notes..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="note-attachment">Attach a file (optional, max 10 MB)</label>
+                <input id="note-attachment" name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx" />
+              </div>
+              <button type="submit" class="primary-nav-btn">Save Private Note</button>
+            </form>
+            <div id="workspace-notes-list" class="workspace-item-list notes-list" aria-live="polite"></div>
+          </section>
+        </div>
+
         <!-- Category Filter Tabs -->
         <div class="ws-filter-bar reveal-up">
           <button class="filter-chip active" data-filter="ALL" type="button">All Feed</button>
@@ -208,33 +332,61 @@
           <div class="admin-studio-header">
             <div>
               <span class="pill">Passcode Verified &bull; Management Access</span>
-              <h3>Management Admin Portal</h3>
+              <h3>Management Admin Studio</h3>
+              <p class="module-description">Publish workspace updates and assign student tasks.</p>
             </div>
             <button id="lock-admin-btn" class="secondary-btn" type="button">Lock Admin Portal</button>
           </div>
 
-          <form id="admin-post-form" class="ws-form">
-            <div class="admin-row">
-              <div class="form-group">
-                <label for="post-category">Post Type</label>
-                <select id="post-category" required>
-                  <option value="Announcement">Announcement</option>
-                  <option value="Task">Task</option>
-                  <option value="Info">Info</option>
-                  <option value="Note">Note</option>
-                </select>
+          <div class="admin-tabs" role="tablist" aria-label="Admin Studio sections">
+            <button id="admin-post-tab" class="admin-tab active" type="button" data-admin-tab="posts" role="tab" aria-controls="admin-post-panel" aria-selected="true">Announcements &amp; Updates</button>
+            <button id="admin-assignment-tab" class="admin-tab" type="button" data-admin-tab="assignments" role="tab" aria-controls="admin-assignment-panel" aria-selected="false">Task Assignments</button>
+          </div>
+
+          <section id="admin-post-panel" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-post-tab" tabindex="0">
+            <form id="admin-post-form" class="ws-form">
+              <div class="admin-row">
+                <div class="form-group">
+                  <label for="post-category">Post type</label>
+                  <select id="post-category" required>
+                    <option value="Announcement">Announcement</option>
+                    <option value="Task">Task</option>
+                    <option value="Info">Info</option>
+                    <option value="Note">Note</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="post-title">Title</label>
+                  <input id="post-title" type="text" required maxlength="160" placeholder="Enter headline..." />
+                </div>
               </div>
               <div class="form-group">
-                <label for="post-title">Title</label>
-                <input id="post-title" type="text" required placeholder="Enter headline..." />
+                <label for="post-body">Details</label>
+                <textarea id="post-body" rows="3" required maxlength="10000" placeholder="Write an announcement, update, or information for the workspace..."></textarea>
               </div>
-            </div>
-            <div class="form-group">
-              <label for="post-body">Details</label>
-              <textarea id="post-body" rows="3" required placeholder="Write announcement, task instructions, info, or notes..."></textarea>
-            </div>
-            <button type="submit" class="primary-nav-btn">Publish to Workspace</button>
-          </form>
+              <button type="submit" class="primary-nav-btn">Publish Update</button>
+            </form>
+          </section>
+
+          <section id="admin-assignment-panel" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-assignment-tab" tabindex="0">
+            <form id="admin-assignment-form" class="ws-form assignment-form">
+              <div class="admin-row">
+                <div class="form-group">
+                  <label for="admin-task-title">Task title</label>
+                  <input id="admin-task-title" name="title" type="text" required maxlength="160" placeholder="e.g. Complete the weekly review" />
+                </div>
+                <div class="form-group">
+                  <label for="admin-task-due">Due date</label>
+                  <input id="admin-task-due" name="due_at" type="date" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="admin-task-details">Instructions</label>
+                <textarea id="admin-task-details" name="details" rows="3" maxlength="10000" placeholder="Add instructions for students..."></textarea>
+              </div>
+              <button type="submit" class="primary-nav-btn">Assign to students</button>
+            </form>
+          </section>
         </div>
 
         <!-- Workspace Feed Grid -->
@@ -269,6 +421,41 @@
       </div>
     </footer>
   </main>
+
+  <div id="theme-settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="theme-settings-title">
+    <div class="modal-card theme-settings-card">
+      <div class="modal-header">
+        <h3 id="theme-settings-title">Appearance Settings</h3>
+        <button id="close-theme-settings-btn" class="modal-close" type="button" aria-label="Close appearance settings">&times;</button>
+      </div>
+      <p>Choose a light or dark look and personalize the accent color. Your choices are saved on this browser across the site.</p>
+      <div class="theme-settings-fields">
+        <div>
+          <label for="theme-mode-select">Color mode</label>
+          <select id="theme-mode-select">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+        <div>
+          <label for="theme-accent-input">Accent color</label>
+          <div class="accent-picker-row">
+            <input id="theme-accent-input" type="color" value="#2563eb" aria-label="Choose an accent color" />
+            <div class="accent-presets" aria-label="Accent color presets">
+              <button class="accent-swatch" type="button" data-accent="#2563eb" style="background:#2563eb" aria-label="Blue accent"></button>
+              <button class="accent-swatch" type="button" data-accent="#d4a84f" style="background:#d4a84f" aria-label="Gold accent"></button>
+              <button class="accent-swatch" type="button" data-accent="#8b5cf6" style="background:#8b5cf6" aria-label="Violet accent"></button>
+              <button class="accent-swatch" type="button" data-accent="#10b981" style="background:#10b981" aria-label="Green accent"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="theme-settings-actions">
+        <button id="reset-theme-btn" class="secondary-btn" type="button">Reset defaults</button>
+        <button id="done-theme-settings-btn" class="primary-nav-btn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Admin Passcode Re-Verification Modal -->
   <div id="admin-passcode-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title">

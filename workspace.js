@@ -45,16 +45,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const qrFileInput = document.getElementById('passcode-image-input');
   const showMyQrBtn = document.getElementById('show-my-qr-btn');
   const regenerateQrBtn = document.getElementById('regenerate-qr-btn');
+  const rotatePasscodePanel = document.getElementById('rotate-passcode-panel');
+  const rotatePasscodeForm = document.getElementById('rotate-passcode-form');
 
   const dashRolePill = document.getElementById('dash-role-pill');
   const dashWelcome = document.getElementById('dash-welcome');
   const dashMeta = document.getElementById('dash-meta');
+  const dashAvatar = document.getElementById('dash-avatar');
   const dashViewQrBtn = document.getElementById('dash-view-qr-btn');
   const openAdminGateBtn = document.getElementById('open-admin-gate-btn');
   const adminStudio = document.getElementById('admin-studio');
+  const tutorTaskStudio = document.getElementById('tutor-task-studio');
   const lockAdminBtn = document.getElementById('lock-admin-btn');
   const adminPostForm = document.getElementById('admin-post-form');
+  const adminAssignmentForm = document.getElementById('admin-assignment-form');
+  const tutorAssignmentForm = document.getElementById('tutor-assignment-form');
+  const adminTabButtons = document.querySelectorAll('[data-admin-tab]');
+  const adminPostPanel = document.getElementById('admin-post-panel');
+  const adminAssignmentPanel = document.getElementById('admin-assignment-panel');
   const workspaceFeed = document.getElementById('workspace-feed');
+  const personalTaskForm = document.getElementById('personal-task-form');
+  const personalTaskList = document.getElementById('personal-task-list');
+  const sharedTaskList = document.getElementById('shared-task-list');
+  const noteForm = document.getElementById('note-form');
+  const workspaceNotesList = document.getElementById('workspace-notes-list');
+  const noteAttachmentInput = document.getElementById('note-attachment');
   const filterChips = document.querySelectorAll('.filter-chip');
 
   const adminQrModal = document.getElementById('admin-passcode-modal');
@@ -116,12 +131,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return 'Management';
     }
     return profile.role === 'Member' ? 'Student' : profile.role;
-  };
-
-  const hashQrToken = async (token) => {
-    const bytes = new TextEncoder().encode(token);
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
   const qrTokenStorageKey = (userId) => `jsi_workspace_qr_${userId}`;
@@ -208,6 +217,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const requestedAuthMode = new URLSearchParams(window.location.search).get('mode');
+  if (requestedAuthMode === 'signup') tabSignup?.click();
+  if (requestedAuthMode === 'login') tabLogin?.click();
+
   // Render the numeric passcode for currentProfile
   const renderUserQrPass = (profile) => {
     if (!qrOutput || !profile?.qr_token) return;
@@ -271,33 +284,35 @@ document.addEventListener('DOMContentLoaded', () => {
     logoutBtn.classList.remove('hidden');
     hideAllSteps();
 
-    if (!profile.phone || !profile.qr_token_hash) {
+    if (!profile.phone) {
       phoneStep.classList.remove('hidden');
       return;
     }
 
     const savedQrToken = localStorage.getItem(qrTokenStorageKey(profile.id));
-    if (savedQrToken && (await hashQrToken(savedQrToken)) === profile.qr_token_hash) {
-      if (/^\d{12}$/.test(savedQrToken)) {
+    if (savedQrToken) {
+      const savedPasscodeValid = await verifyStoredPasscode(savedQrToken);
+      if (savedPasscodeValid === true && /^\d{12}$/.test(savedQrToken)) {
         currentProfile.qr_token = savedQrToken;
         renderUserQrPass(currentProfile);
-      } else {
+      } else if (savedPasscodeValid === true) {
         const replacementCode = generateQrToken();
-        const replacementHash = await hashQrToken(replacementCode);
-        const { error } = await sb.rpc('rotate_workspace_qr_token', {
-          requested_qr_token_hash: replacementHash
+        const { error } = await sb.rpc('rotate_workspace_passcode_secure', {
+          requested_current_passcode: savedQrToken,
+          requested_new_passcode: replacementCode
         });
         if (error) {
-          showBanner(`Could not replace the old QR pass with a numeric passcode: ${error.message}`, true);
+          showBanner(`Could not replace the legacy passcode: ${error.message}`, true);
           return;
         }
-        currentProfile.qr_token_hash = replacementHash;
         currentProfile.qr_token = replacementCode;
         localStorage.setItem(qrTokenStorageKey(profile.id), replacementCode);
         renderUserQrPass(currentProfile);
         qrIssuedStep.classList.remove('hidden');
         showBanner('Your old QR pass has been replaced by a 12-digit passcode. Keep it private.');
         return;
+      } else if (savedPasscodeValid === false) {
+        localStorage.removeItem(qrTokenStorageKey(profile.id));
       }
     }
 
@@ -311,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const loadProfile = async (userId) => {
     const { data, error } = await sb
       .from('profiles')
-      .select('*')
+      .select('id, email, full_name, phone, created_at')
       .eq('id', userId)
       .single();
 
@@ -320,7 +335,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return null;
     }
 
-    return data;
+    const { data: role, error: roleError } = await sb.rpc('current_workspace_role');
+    if (roleError) {
+      showBanner(`Could not load your workspace role: ${roleError.message}`, true);
+      return null;
+    }
+
+    return { ...data, role: role || 'Member' };
   };
 
   // Sign Up Handler
@@ -344,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (!data.session || !data.user) {
-        showBanner('Account created. Confirm your email, then sign in to continue.');
+        showBanner('Account created. Confirm your email, then sign in to continue.', true);
         return;
       }
 
@@ -385,17 +406,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const phone = document.getElementById('user-phone').value.trim();
       const qrToken = generateQrToken();
-      let qrTokenHash;
-      try {
-        qrTokenHash = await hashQrToken(qrToken);
-      } catch (error) {
-        showBanner(`Could not create a secure passcode: ${error.message}`, true);
-        return;
-      }
-
-      const { error } = await sb.rpc('register_workspace_phone', {
+      const { error } = await sb.rpc('register_workspace_phone_secure', {
         requested_phone: phone,
-        requested_qr_token_hash: qrTokenHash
+        requested_passcode: qrToken
       });
       if (error) {
         showBanner(error.message, true);
@@ -434,12 +447,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const verifyStoredPasscode = async (passcode, purpose = 'access') => {
+    if (!currentProfile || !passcode) return false;
+    const { data, error } = await sb.rpc('verify_workspace_passcode', {
+      requested_passcode: passcode,
+      requested_purpose: purpose
+    });
+    if (error) {
+      showBanner(`Passcode verification failed: ${error.message}`, true);
+      return null;
+    }
+    return data === true;
+  };
+
   const verifyPasscode = async (decodedText, isAdminCheck = false) => {
-    if (!currentProfile?.qr_token_hash) return false;
     const token = String(decodedText).replace(/\D/g, '');
     if (!/^\d{12}$/.test(token)) return false;
-    if ((await hashQrToken(token)) !== currentProfile.qr_token_hash) return false;
-    return !isAdminCheck || currentProfile.role === 'Management';
+    if (isAdminCheck && currentProfile?.role !== 'Management') return false;
+    return verifyStoredPasscode(token, isAdminCheck ? 'management' : 'access');
   };
 
   const getPasscodeOcrWorker = async (onStatus) => {
@@ -731,6 +756,225 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
+  const formatDueDate = (date) => {
+    if (!date) return 'No due date';
+    const parsedDate = new Date(`${date}T00:00:00`);
+    return `Due ${parsedDate.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })}`;
+  };
+
+  const renderTaskList = (list, tasks, progressByTaskId, isAssignment) => {
+    if (!list) return;
+    if (!tasks.length) {
+      list.innerHTML = `<article class="workspace-empty-state">No ${isAssignment ? 'shared assignments' : 'personal tasks'} yet.</article>`;
+      return;
+    }
+
+    list.innerHTML = tasks
+      .map((task) => {
+        const isComplete = isAssignment
+          ? Boolean(progressByTaskId.get(task.id))
+          : Boolean(task.is_complete);
+        const canDelete =
+          !isAssignment ||
+          (task.created_by === currentProfile?.id &&
+            ['Tutor', 'Management'].includes(currentProfile?.role));
+        const details = task.details
+          ? `<p class="workspace-item-description">${escapeHtml(task.details)}</p>`
+          : '';
+        return `
+          <article class="workspace-item-card${isComplete ? ' is-complete' : ''}">
+            <div class="workspace-item-copy">
+              <span class="task-state">${isComplete ? 'Completed' : 'In progress'}</span>
+              <h4>${escapeHtml(task.title)}</h4>
+              ${details}
+              <span class="workspace-item-date">${escapeHtml(formatDueDate(task.due_at))}</span>
+            </div>
+            <div class="workspace-item-actions">
+              <button
+                class="secondary-btn task-toggle-btn"
+                type="button"
+                data-task-toggle="${task.id}"
+                data-task-type="${isAssignment ? 'assignment' : 'personal'}"
+                data-complete="${isComplete}"
+                aria-pressed="${isComplete}"
+              >${isComplete ? 'Reopen' : 'Mark complete'}</button>
+              ${canDelete ? `<button class="delete-post-btn task-delete-btn" type="button" data-task-delete="${task.id}">Delete</button>` : ''}
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    list.querySelectorAll('[data-task-toggle]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const taskId = button.getAttribute('data-task-toggle');
+        const taskType = button.getAttribute('data-task-type');
+        const nextComplete = button.getAttribute('data-complete') !== 'true';
+        let error;
+
+        if (taskType === 'personal') {
+          ({ error } = await sb
+            .from('workspace_tasks')
+            .update({ is_complete: nextComplete })
+            .eq('id', taskId));
+        } else {
+          ({ error } = await sb.from('workspace_task_progress').upsert(
+            {
+              task_id: taskId,
+              user_id: currentProfile.id,
+              is_complete: nextComplete,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'task_id,user_id' }
+          ));
+        }
+
+        if (error) {
+          showBanner(`Could not update task progress: ${error.message}`, true);
+          return;
+        }
+        await loadWorkspaceTasks();
+      });
+    });
+
+    list.querySelectorAll('[data-task-delete]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const { error } = await sb
+          .from('workspace_tasks')
+          .delete()
+          .eq('id', button.getAttribute('data-task-delete'));
+        if (error) {
+          showBanner(`Could not delete the task: ${error.message}`, true);
+          return;
+        }
+        await loadWorkspaceTasks();
+      });
+    });
+  };
+
+  const loadWorkspaceTasks = async () => {
+    if (!currentProfile) return;
+    const [personalResult, assignmentsResult, progressResult] = await Promise.all([
+      sb
+        .from('workspace_tasks')
+        .select('*')
+        .eq('task_type', 'personal')
+        .order('created_at', { ascending: false }),
+      sb
+        .from('workspace_tasks')
+        .select('*')
+        .eq('task_type', 'assignment')
+        .order('created_at', { ascending: false }),
+      sb
+        .from('workspace_task_progress')
+        .select('task_id, is_complete')
+        .eq('user_id', currentProfile.id)
+    ]);
+    const failedResult = [personalResult, assignmentsResult, progressResult].find(
+      (result) => result.error
+    );
+    if (failedResult) {
+      showBanner(`Could not load workspace tasks: ${failedResult.error.message}`, true);
+      return;
+    }
+    const progressByTaskId = new Map(
+      (progressResult.data || []).map((progress) => [progress.task_id, progress.is_complete])
+    );
+    renderTaskList(personalTaskList, personalResult.data || [], progressByTaskId, false);
+    renderTaskList(sharedTaskList, assignmentsResult.data || [], progressByTaskId, true);
+  };
+
+  const renderWorkspaceNotes = async (notes) => {
+    if (!workspaceNotesList) return;
+    if (!notes.length) {
+      workspaceNotesList.innerHTML = '<article class="workspace-empty-state">Your private notes will appear here.</article>';
+      return;
+    }
+
+    workspaceNotesList.innerHTML = notes
+      .map(
+        (note) => `
+          <article class="workspace-item-card note-item-card">
+            <div class="workspace-item-copy">
+              <h4>${escapeHtml(note.title)}</h4>
+              <p class="workspace-item-description note-content">${escapeHtml(note.content || '')}</p>
+              <span class="workspace-item-date">${escapeHtml(new Date(note.created_at).toLocaleDateString())}</span>
+              ${
+                note.attachment_path
+                  ? `<a class="note-file-link hidden" data-note-file-id="${note.id}" target="_blank" rel="noopener noreferrer">Open ${escapeHtml(note.attachment_name || 'attachment')}</a>`
+                  : ''
+              }
+            </div>
+            <div class="workspace-item-actions">
+              <button class="delete-post-btn" type="button" data-note-delete="${note.id}">Delete note</button>
+            </div>
+          </article>
+        `
+      )
+      .join('');
+
+    const noteById = new Map(notes.map((note) => [note.id, note]));
+    for (const link of workspaceNotesList.querySelectorAll('[data-note-file-id]')) {
+      const note = noteById.get(link.getAttribute('data-note-file-id'));
+      if (!note) continue;
+      const { data, error } = await sb.storage
+        .from('workspace-notes')
+        .createSignedUrl(note.attachment_path, 300);
+      if (error) {
+        link.textContent = 'Attachment unavailable';
+        link.classList.remove('hidden');
+        showBanner(`Could not open note attachment: ${error.message}`, true);
+        continue;
+      }
+      link.href = data.signedUrl;
+      link.classList.remove('hidden');
+    }
+
+    workspaceNotesList.querySelectorAll('[data-note-delete]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const note = noteById.get(button.getAttribute('data-note-delete'));
+        if (!note) return;
+        const { error } = await sb.from('workspace_notes').delete().eq('id', note.id);
+        if (error) {
+          showBanner(`Could not delete the note: ${error.message}`, true);
+          return;
+        }
+        if (note.attachment_path) {
+          const { error: storageError } = await sb.storage
+            .from('workspace-notes')
+            .remove([note.attachment_path]);
+          if (storageError) {
+            showBanner(
+              `The note was deleted, but its uploaded file could not be removed: ${storageError.message}`,
+              true
+            );
+            await loadWorkspaceNotes();
+            return;
+          }
+        }
+        showBanner('Private note deleted.');
+        await loadWorkspaceNotes();
+      });
+    });
+  };
+
+  const loadWorkspaceNotes = async () => {
+    if (!currentProfile) return;
+    const { data, error } = await sb
+      .from('workspace_notes')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) {
+      showBanner(`Could not load private notes: ${error.message}`, true);
+      return;
+    }
+    await renderWorkspaceNotes(data || []);
+  };
+
   const showWelcomeModal = () => {
     if (!welcomeModal || !currentProfile) return;
     if (welcomeModalName) welcomeModalName.textContent = `Welcome, ${currentProfile.full_name}!`;
@@ -750,22 +994,35 @@ document.addEventListener('DOMContentLoaded', () => {
   const openDashboard = () => {
     hideAllSteps();
     dashboardStep.classList.remove('hidden');
-    if (dashRolePill) dashRolePill.textContent = `Role: ${getDisplayRole(currentProfile)}`;
+    if (dashRolePill) dashRolePill.textContent = getDisplayRole(currentProfile);
     if (dashWelcome) dashWelcome.textContent = `Welcome, ${currentProfile.full_name}`;
     if (dashMeta) dashMeta.textContent = `${currentProfile.email} • Phone: ${currentProfile.phone}`;
+    if (dashAvatar) {
+      dashAvatar.textContent = currentProfile.full_name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join('');
+    }
 
     if (currentProfile.role === 'Management') {
       openAdminGateBtn.classList.remove('hidden');
     } else {
       openAdminGateBtn.classList.add('hidden');
     }
+    if (tutorTaskStudio) {
+      tutorTaskStudio.classList.toggle('hidden', currentProfile.role !== 'Tutor');
+    }
     loadWorkspacePosts();
+    loadWorkspaceTasks();
+    loadWorkspaceNotes();
   };
 
   if (dashViewQrBtn) {
     dashViewQrBtn.addEventListener('click', () => {
       if (!currentProfile?.qr_token) {
-        showBanner('This device does not have your passcode. Replace it to generate a new one.', true);
+        showBanner('This device does not have your passcode. Rotate it with your current code, or contact a workspace administrator for a verified reset.', true);
         hideAllSteps();
         qrGateStep.classList.remove('hidden');
         return;
@@ -777,37 +1034,45 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (regenerateQrBtn) {
-    regenerateQrBtn.addEventListener('click', async () => {
+    regenerateQrBtn.addEventListener('click', () => {
       if (!currentProfile?.phone) {
-        showBanner('Register your phone number before creating a passcode.', true);
+        showBanner('Register your phone number before rotating a passcode.', true);
         return;
       }
+      rotatePasscodePanel?.classList.remove('hidden');
+      document.getElementById('rotate-current-passcode')?.focus();
+    });
+  }
 
-      let qrToken;
-      let qrTokenHash;
-      try {
-        qrToken = generateQrToken();
-        qrTokenHash = await hashQrToken(qrToken);
-      } catch (error) {
-        showBanner(`Could not create a secure passcode: ${error.message}`, true);
+  if (rotatePasscodeForm) {
+    rotatePasscodeForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentProfile?.phone) {
+        showBanner('Register your phone number before rotating a passcode.', true);
         return;
       }
-
-      const { error } = await sb.rpc('rotate_workspace_qr_token', {
-        requested_qr_token_hash: qrTokenHash
+      const currentInput = document.getElementById('rotate-current-passcode').value.trim();
+      const currentPasscode = /^\d[\d\s]*$/.test(currentInput)
+        ? currentInput.replace(/\s/g, '')
+        : currentInput;
+      const newPasscode = generateQrToken();
+      const { error } = await sb.rpc('rotate_workspace_passcode_secure', {
+        requested_current_passcode: currentPasscode,
+        requested_new_passcode: newPasscode
       });
       if (error) {
-        showBanner(error.message, true);
+        showBanner(`Could not rotate your passcode: ${error.message}`, true);
         return;
       }
 
-      currentProfile.qr_token_hash = qrTokenHash;
-      currentProfile.qr_token = qrToken;
-      localStorage.setItem(qrTokenStorageKey(currentProfile.id), qrToken);
+      currentProfile.qr_token = newPasscode;
+      localStorage.setItem(qrTokenStorageKey(currentProfile.id), newPasscode);
+      rotatePasscodeForm.reset();
+      rotatePasscodePanel?.classList.add('hidden');
       renderUserQrPass(currentProfile);
       hideAllSteps();
       qrIssuedStep.classList.remove('hidden');
-      showBanner('A replacement passcode was created. Your previous passcode no longer works.');
+      showBanner('Your passcode was rotated. The previous passcode no longer works.');
     });
   }
 
@@ -892,12 +1157,34 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (lockAdminBtn) {
-    lockAdminBtn.addEventListener('click', () => {
+    lockAdminBtn.addEventListener('click', async () => {
+      const { error } = await sb.rpc('revoke_workspace_admin_verification');
       adminQrUnlocked = false;
       adminStudio.classList.add('hidden');
       loadWorkspacePosts();
+      if (error) {
+        showBanner(
+          `Admin Studio is locked in this browser, but server-side verification could not be revoked and will expire within five minutes: ${error.message}`,
+          true
+        );
+      } else {
+        showBanner('Admin Studio locked and server-side verification revoked.');
+      }
     });
   }
+
+  adminTabButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const selectedTab = button.getAttribute('data-admin-tab');
+      adminTabButtons.forEach((tab) => {
+        const isSelected = tab === button;
+        tab.classList.toggle('active', isSelected);
+        tab.setAttribute('aria-selected', String(isSelected));
+      });
+      adminPostPanel?.classList.toggle('hidden', selectedTab !== 'posts');
+      adminAssignmentPanel?.classList.toggle('hidden', selectedTab !== 'assignments');
+    });
+  });
 
   // Publish Announcement / Task / Info / Note
   if (adminPostForm) {
@@ -932,10 +1219,147 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (personalTaskForm) {
+    personalTaskForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentProfile) return;
+      const title = document.getElementById('personal-task-title').value.trim();
+      const details = document.getElementById('personal-task-details').value.trim();
+      const dueAt = document.getElementById('personal-task-due').value || null;
+      const { error } = await sb.from('workspace_tasks').insert({
+        task_type: 'personal',
+        title,
+        details,
+        due_at: dueAt,
+        created_by: currentProfile.id
+      });
+      if (error) {
+        showBanner(`Could not save your task: ${error.message}`, true);
+        return;
+      }
+      personalTaskForm.reset();
+      showBanner('Personal task added.');
+      await loadWorkspaceTasks();
+    });
+  }
+
+  const connectAssignmentForm = (form, canAssign) => {
+    if (!form) return;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentProfile || !canAssign()) {
+        showBanner('Tutor or verified Management access is required to assign tasks.', true);
+        return;
+      }
+      const title = form.querySelector('[name="title"]').value.trim();
+      const details = form.querySelector('[name="details"]').value.trim();
+      const dueAt = form.querySelector('[name="due_at"]').value || null;
+      const { error } = await sb.from('workspace_tasks').insert({
+        task_type: 'assignment',
+        title,
+        details,
+        due_at: dueAt,
+        created_by: currentProfile.id
+      });
+      if (error) {
+        showBanner(`Could not assign the task: ${error.message}`, true);
+        return;
+      }
+      form.reset();
+      showBanner('Shared task assigned to students.');
+      await loadWorkspaceTasks();
+    });
+  };
+
+  connectAssignmentForm(
+    tutorAssignmentForm,
+    () => currentProfile?.role === 'Tutor'
+  );
+  connectAssignmentForm(
+    adminAssignmentForm,
+    () => currentProfile?.role === 'Management' && adminQrUnlocked
+  );
+
+  if (noteForm) {
+    noteForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentProfile) return;
+      const title = document.getElementById('note-title').value.trim();
+      const content = document.getElementById('note-content').value;
+      const file = noteAttachmentInput?.files?.[0] || null;
+      if (!content.trim() && !file) {
+        showBanner('Add note content or attach a file before saving.', true);
+        return;
+      }
+      if (file && file.size > 10 * 1024 * 1024) {
+        showBanner('Attachments must be 10 MB or smaller.', true);
+        return;
+      }
+
+      const mimeByExtension = {
+        pdf: 'application/pdf',
+        doc: 'application/msword',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        txt: 'text/plain'
+      };
+      const extension = file?.name.split('.').pop()?.toLowerCase();
+      const expectedMime = extension ? mimeByExtension[extension] : null;
+      if (file && (!expectedMime || (file.type && file.type !== expectedMime))) {
+        showBanner('Attach a PDF, Word document, PNG, JPG, or plain-text file.', true);
+        return;
+      }
+
+      const noteId = crypto.randomUUID();
+      let attachmentPath = null;
+      if (file && expectedMime) {
+        const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'attachment';
+        attachmentPath = `${currentProfile.id}/${noteId}-${safeFileName}`;
+        const { error } = await sb.storage
+          .from('workspace-notes')
+          .upload(attachmentPath, file, {
+            cacheControl: '3600',
+            contentType: expectedMime,
+            upsert: false
+          });
+        if (error) {
+          showBanner(`Could not upload the note attachment: ${error.message}`, true);
+          return;
+        }
+      }
+
+      const { error } = await sb.from('workspace_notes').insert({
+        id: noteId,
+        user_id: currentProfile.id,
+        title,
+        content,
+        attachment_path: attachmentPath,
+        attachment_name: file?.name || null
+      });
+      if (error) {
+        let cleanupMessage = '';
+        if (attachmentPath) {
+          const { error: cleanupError } = await sb.storage
+            .from('workspace-notes')
+            .remove([attachmentPath]);
+          if (cleanupError) cleanupMessage = ` Uploaded file cleanup also failed: ${cleanupError.message}`;
+        }
+        showBanner(`Could not save the note: ${error.message}.${cleanupMessage}`, true);
+        return;
+      }
+      noteForm.reset();
+      showBanner('Private note saved.');
+      await loadWorkspaceNotes();
+    });
+  }
+
   // Sign Out
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await stopAnyScanners();
+      const { error: revokeError } = await sb.rpc('revoke_workspace_admin_verification');
       const { error } = await sb.auth.signOut();
       if (error) {
         showBanner(`Could not sign out: ${error.message}`, true);
@@ -948,7 +1372,14 @@ document.addEventListener('DOMContentLoaded', () => {
       logoutBtn.classList.add('hidden');
       hideAllSteps();
       authStep.classList.remove('hidden');
-      showBanner('Signed out of Workspace Portal.');
+      if (revokeError) {
+        showBanner(
+          `Signed out, but server-side Management verification could not be revoked and will expire within five minutes: ${revokeError.message}`,
+          true
+        );
+      } else {
+        showBanner('Signed out of Workspace Portal.');
+      }
     });
   }
 
