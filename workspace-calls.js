@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let cameraDrawFrame = null;
   let lastCameraPoint = null;
   let lastDetectionTime = -1;
+  let callPanelPlaceholder = null;
   const raisedHands = new Set();
   const videoTiles = new Map();
   const handTrackingVersion = '0.10.35';
@@ -486,6 +487,20 @@ document.addEventListener('DOMContentLoaded', () => {
     openWhiteboardBtn.setAttribute('aria-expanded', 'false');
   };
 
+  const moveCallPanelToViewport = () => {
+    if (!callPanelPlaceholder) {
+      callPanelPlaceholder = document.createComment('active-call-panel');
+      activeCallPanel.parentNode.insertBefore(callPanelPlaceholder, activeCallPanel);
+    }
+    document.body.append(activeCallPanel);
+  };
+
+  const restoreCallPanel = () => {
+    if (!callPanelPlaceholder?.parentNode) return;
+    callPanelPlaceholder.replaceWith(activeCallPanel);
+    callPanelPlaceholder = null;
+  };
+
   const leaveRoom = async () => {
     stopCameraDrawing();
     if (activeRoom) {
@@ -506,6 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
     activeCallPanel.classList.add('hidden');
     activeCallPanel.classList.remove('is-expanded');
     document.body.classList.remove('call-expanded');
+    restoreCallPanel();
     toggleCallSizeBtn?.setAttribute('aria-expanded', 'false');
     toggleCallSizeBtn.textContent = 'Expand meeting';
     closeWhiteboard();
@@ -536,6 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setStatus(roomStatus, `Preparing to join ${room.title}…`);
     activeCallTitle.textContent = room.title;
     activeCallType.textContent = room.room_type === 'class' ? 'Class' : 'Meeting';
+    moveCallPanelToViewport();
     activeCallPanel.classList.remove('hidden');
     activeCallPanel.classList.add('is-expanded');
     document.body.classList.add('call-expanded');
@@ -625,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeCallPanel.classList.add('hidden');
       activeCallPanel.classList.remove('is-expanded');
       document.body.classList.remove('call-expanded');
+      restoreCallPanel();
       toggleCallSizeBtn?.setAttribute('aria-expanded', 'false');
       if (toggleCallSizeBtn) toggleCallSizeBtn.textContent = 'Expand meeting';
       setStatus(roomStatus, `Could not join ${room.title}: ${error.message}`, true);
@@ -686,7 +704,10 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshRoomsBtn?.addEventListener('click', loadRooms);
   leaveCallBtn?.addEventListener('click', leaveRoom);
   toggleCallSizeBtn?.addEventListener('click', () => {
-    const expanded = activeCallPanel.classList.toggle('is-expanded');
+    const expanded = !activeCallPanel.classList.contains('is-expanded');
+    if (expanded) moveCallPanelToViewport();
+    else restoreCallPanel();
+    activeCallPanel.classList.toggle('is-expanded', expanded);
     document.body.classList.toggle('call-expanded', expanded);
     toggleCallSizeBtn.setAttribute('aria-expanded', String(expanded));
     toggleCallSizeBtn.textContent = expanded ? 'Minimize meeting' : 'Expand meeting';

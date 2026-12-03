@@ -2150,12 +2150,19 @@ body.locked {
 
 .active-call-panel.is-expanded {
   position: fixed;
-  inset: 14px;
-  z-index: 80;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
   overflow: auto;
   margin: 0;
-  padding: clamp(18px, 3vw, 36px);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.62);
+  padding: 24px clamp(16px, 4vw, 48px);
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-color);
+  box-shadow: none;
 }
 
 body.call-expanded {
@@ -2461,7 +2468,6 @@ body.call-expanded {
   }
 
   .active-call-panel.is-expanded {
-    inset: 6px;
     padding: 14px;
   }
 
